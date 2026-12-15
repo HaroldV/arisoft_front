@@ -2,6 +2,7 @@ import React from 'react';
 import { Eye, Package } from 'lucide-react';
 import { ActionTooltip } from '@/components/ActionTooltip';
 import { SalesOrder, getPaymentMethodLabel } from '../types';
+import { formatRefAmount } from '@/utils/currencyFormat';
 
 interface SalesOrdersTableProps {
   orders: SalesOrder[];
@@ -19,7 +20,7 @@ export function SalesOrdersTable({ orders, onViewDetail, onOpenTransportModal }:
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+    <div className="print-hide-when-ticket bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -28,7 +29,7 @@ export function SalesOrdersTable({ orders, onViewDetail, onOpenTransportModal }:
               <th className="py-3.5 px-4">Cliente</th>
               <th className="py-3.5 px-4">Fecha Emisión</th>
               <th className="py-3.5 px-4">Método Pago</th>
-              <th className="py-3.5 px-4 text-right">Total ($ USD)</th>
+              <th className="py-3.5 px-4 text-right">Total (REF)</th>
               <th className="py-3.5 px-4 text-right">Total (Bs.)</th>
               <th className="py-3.5 px-4 text-center">Estado</th>
               <th className="py-3.5 px-4 text-center">Acciones</th>
@@ -67,7 +68,7 @@ export function SalesOrdersTable({ orders, onViewDetail, onOpenTransportModal }:
                     )}
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono font-bold text-indigo-600">
-                    ${Number(item.total_usd || 0).toFixed(2)}
+                    {formatRefAmount(item.total_usd)}
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono text-slate-600 text-xs">
                     Bs. {Number(item.total_bs || 0).toFixed(2)}

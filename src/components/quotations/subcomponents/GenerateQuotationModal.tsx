@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import apiClient from '@/infrastructure/api/api-client';
 import { QuotationClient, QuotationCartItem } from '../types';
+import { formatRefAmount } from '@/utils/currencyFormat';
 import { ClientAutocompleteInput } from './ClientAutocompleteInput';
 
 interface GenerateQuotationModalProps {
@@ -294,7 +295,7 @@ export const GenerateQuotationModal: React.FC<GenerateQuotationModalProps> = ({
                 </span>
                 <div className="flex items-baseline sm:justify-end gap-2">
                   <span className="font-mono font-black text-xl text-indigo-700">
-                    ${totalUsd.toFixed(2)}
+                    {formatRefAmount(totalUsd)}
                   </span>
                   <span className="font-mono text-xs font-bold text-slate-500">
                     (Bs. {totalBs.toFixed(2)})

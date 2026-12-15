@@ -9,6 +9,7 @@ import {
   Scissors 
 } from 'lucide-react';
 import { QuotationProduct, QuotationCartItem } from '../types';
+import { formatRefAmount } from '@/utils/currencyFormat';
 
 interface ProductCatalogProps {
   products: QuotationProduct[];
@@ -101,7 +102,7 @@ export const QuotationProductCatalog: React.FC<ProductCatalogProps> = ({
                 <div className="flex items-center gap-4 shrink-0">
                   <div className="text-right">
                     <div className="text-sm sm:text-base font-black text-slate-900 font-mono leading-tight">
-                      ${(p.priceUsd ?? 0).toFixed(2)}
+                      {formatRefAmount(p.priceUsd)}
                     </div>
                     <div className="text-[10px] font-bold text-slate-500 font-mono">
                       Bs. {((p.priceUsd ?? 0) * exchangeRate).toFixed(2)}
@@ -166,7 +167,7 @@ export const QuotationProductCatalog: React.FC<ProductCatalogProps> = ({
             <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
               <div>
                 <div className="text-sm font-black text-slate-900 font-mono">
-                  ${(p.priceUsd ?? 0).toFixed(2)}
+                  {formatRefAmount(p.priceUsd)}
                 </div>
                 <div className="text-[10px] font-bold text-slate-400 font-mono">
                   Bs. {((p.priceUsd ?? 0) * exchangeRate).toFixed(2)}

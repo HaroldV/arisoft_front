@@ -2,6 +2,7 @@ import React from 'react';
 import { ShoppingCart, X, Package, Printer } from 'lucide-react';
 import { ORDER_STATUS } from '@/constants/domain-constants';
 import { SalesOrder, getPaymentMethodLabel } from '../types';
+import { formatRefAmount } from '@/utils/currencyFormat';
 
 interface SalesOrderDetailModalProps {
   order: SalesOrder | null;
@@ -15,10 +16,10 @@ export function SalesOrderDetailModal({ order, onClose, onDispatch }: SalesOrder
   const isDispatched = order.status === 'CONVERTED' || order.status === 'DISPATCHED';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+    <div className="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="print-modal-card bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
         {/* Header Fijo */}
-        <div className="flex justify-between items-center px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 via-white to-indigo-50/30 shrink-0">
+        <div className="print:hidden no-print flex justify-between items-center px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 via-white to-indigo-50/30 shrink-0">
           <div className="flex items-center gap-3.5">
             <div className="bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-xl p-3 shadow-md shadow-indigo-100 flex items-center justify-center">
               <ShoppingCart className="w-5 h-5" />
@@ -60,7 +61,7 @@ export function SalesOrderDetailModal({ order, onClose, onDispatch }: SalesOrder
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
+        <div className="print-document-area p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
           {/* 4-Column Metadata Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
             <div className="p-4 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:border-indigo-200 transition-all">
@@ -102,8 +103,8 @@ export function SalesOrderDetailModal({ order, onClose, onDispatch }: SalesOrder
                     <th className="py-3 px-4">SKU</th>
                     <th className="py-3 px-4">Producto / Concepto</th>
                     <th className="py-3 px-4 text-center">Cant.</th>
-                    <th className="py-3 px-4 text-right">Precio ($)</th>
-                    <th className="py-3 px-4 text-right">Subtotal ($)</th>
+                    <th className="py-3 px-4 text-right">Precio (REF)</th>
+                    <th className="py-3 px-4 text-right">Subtotal (REF)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -124,10 +125,10 @@ export function SalesOrderDetailModal({ order, onClose, onDispatch }: SalesOrder
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-bold text-slate-700 text-sm">
-                            ${price.toFixed(2)}
+                            {formatRefAmount(price)}
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 text-sm">
-                            ${subtotal.toFixed(2)}
+                            {formatRefAmount(subtotal)}
                           </td>
                         </tr>
                       );
@@ -155,7 +156,7 @@ export function SalesOrderDetailModal({ order, onClose, onDispatch }: SalesOrder
             <div className="text-right w-full sm:w-auto border-t sm:border-t-0 pt-3 sm:pt-0 border-indigo-100/80">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-0.5">Monto Total Liquidado</span>
               <p className="font-mono font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-                ${Number(order.total_usd || 0).toFixed(2)} USD
+                {formatRefAmount(order.total_usd)}
               </p>
               <p className="text-xs font-mono font-bold text-slate-600 mt-1">
                 Equivalente en moneda nacional: <span className="text-slate-900 font-black">Bs. {Number(order.total_bs || 0).toFixed(2)}</span>
@@ -165,7 +166,7 @@ export function SalesOrderDetailModal({ order, onClose, onDispatch }: SalesOrder
         </div>
 
         {/* Footer Fijo */}
-        <div className="flex justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/80 shrink-0">
+        <div className="print:hidden no-print flex justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/80 shrink-0">
           <button
             type="button"
             onClick={() => window.print()}

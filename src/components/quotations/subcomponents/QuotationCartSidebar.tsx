@@ -13,6 +13,7 @@ import {
   ChevronLeft 
 } from 'lucide-react';
 import { QuotationCartItem, QuotationClient } from '../types';
+import { formatRefAmount } from '@/utils/currencyFormat';
 
 interface QuotationCartSidebarProps {
   cart: QuotationCartItem[];
@@ -173,7 +174,7 @@ export const QuotationCartSidebar: React.FC<QuotationCartSidebarProps> = ({
                   )}
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <span className="text-xs font-semibold text-indigo-600 font-mono">
-                      ${item.product.priceUsd.toFixed(2)}
+                      {formatRefAmount(item.product.priceUsd)}
                     </span>
                     <span className="text-[10px] text-slate-400 font-mono">
                       ({(item.product.priceUsd * exchangeRate).toFixed(2)} Bs.)
@@ -218,7 +219,7 @@ export const QuotationCartSidebar: React.FC<QuotationCartSidebarProps> = ({
         <div className="text-xs text-slate-500 space-y-1.5 border-b border-slate-100 pb-2">
           <div className="flex justify-between">
             <span>Subtotal</span>
-            <span className="font-mono font-bold text-slate-700">${subtotal.toFixed(2)}</span>
+            <span className="font-mono font-bold text-slate-700">{formatRefAmount(subtotal)}</span>
           </div>
 
           <div className="flex justify-between items-center py-0.5">
@@ -238,7 +239,7 @@ export const QuotationCartSidebar: React.FC<QuotationCartSidebarProps> = ({
           {discountPercent > 0 && (
             <div className="flex justify-between text-rose-600 font-medium">
               <span>Descuento ({discountPercent}%)</span>
-              <span className="font-mono">-${discountAmount.toFixed(2)}</span>
+              <span className="font-mono">-{formatRefAmount(discountAmount)}</span>
             </div>
           )}
 
@@ -253,7 +254,7 @@ export const QuotationCartSidebar: React.FC<QuotationCartSidebarProps> = ({
               <span>Aplicar IVA (16%)</span>
             </label>
             <span className="font-mono font-bold text-slate-700">
-              {applyTax ? `$${taxAmount.toFixed(2)}` : '$0.00'}
+              {applyTax ? formatRefAmount(taxAmount) : formatRefAmount(0)}
             </span>
           </div>
         </div>
@@ -261,7 +262,7 @@ export const QuotationCartSidebar: React.FC<QuotationCartSidebarProps> = ({
         <div className="flex justify-between items-baseline py-1">
           <span className="text-sm font-bold text-slate-800">Total Cotización</span>
           <div className="text-right">
-            <div className="text-xl font-black text-slate-900 font-mono">${totalUsd.toFixed(2)}</div>
+            <div className="text-xl font-black text-slate-900 font-mono">{formatRefAmount(totalUsd)}</div>
             <div className="text-xs font-semibold text-slate-500 font-mono">
               {totalBs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
             </div>

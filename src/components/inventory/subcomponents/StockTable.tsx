@@ -5,6 +5,7 @@ import { Package, ArrowUpDown, ArrowUp, ArrowDown, Edit2, Trash2, CheckCircle, X
 import { ActionTooltip } from '@/components/ActionTooltip';
 import { InventoryProduct, SortField, SortOrder } from '../types/stock.types';
 import { PRODUCT_TYPE } from '@/constants/domain-constants';
+import { formatRefAmount } from '@/utils/currencyFormat';
 
 interface StockTableProps {
   products: InventoryProduct[];
@@ -221,7 +222,7 @@ export const StockTable: React.FC<StockTableProps> = ({
                 className="py-4 px-6 cursor-pointer hover:bg-slate-100/80 transition-colors select-none group"
               >
                 <div className="flex items-center gap-1.5">
-                  <span>Precio (USD)</span>
+                  <span>Precio (REF)</span>
                   {sortField === 'priceUsd' ? (
                     sortOrder === 'asc' ? <ArrowUp className="h-3.5 w-3.5 text-primary-600" /> : <ArrowDown className="h-3.5 w-3.5 text-primary-600" />
                   ) : (
@@ -307,7 +308,7 @@ export const StockTable: React.FC<StockTableProps> = ({
                 <td className="py-4 px-6 text-slate-600 font-medium">{product.category ?? 'General'}</td>
                 <td className="py-4 px-6 text-slate-500 font-mono text-xs">{product.unit_of_measure ?? 'unidades'}</td>
                 <td className="py-4 px-6 font-medium text-slate-800">${Number(product.costUsd ?? 0).toFixed(2)}</td>
-                <td className="py-4 px-6 font-bold text-indigo-600 font-mono">${Number(product.priceUsd ?? 0).toFixed(2)}</td>
+                <td className="py-4 px-6 font-bold text-indigo-600 font-mono">{formatRefAmount(product.priceUsd)}</td>
                 <td className="py-4 px-6">
                   {product.tax_type === 'EXEMPT' ? (
                     <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-semibold px-2 py-0.5 rounded">Exento</span>

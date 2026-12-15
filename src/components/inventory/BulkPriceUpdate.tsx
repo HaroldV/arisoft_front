@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import apiClient from '@/infrastructure/api/api-client';
 import { CurrencyInput } from '@/components/CurrencyInput';
+import { formatRefAmount } from '@/utils/currencyFormat';
 
 interface Product {
   id: string;
@@ -266,7 +267,7 @@ export function BulkPriceUpdate() {
                   <th className="py-4 px-6 text-right">Costo Actual</th>
                   <th className="py-4 px-6 text-right">Precio Actual</th>
                   <th className="py-4 px-6 text-right">Margen Actual</th>
-                  <th className="py-4 px-6 text-right text-indigo-600 font-bold bg-indigo-50/30">Precio Proyectado USD</th>
+                  <th className="py-4 px-6 text-right text-indigo-600 font-bold bg-indigo-50/30">Precio Proyectado (REF)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
@@ -290,10 +291,10 @@ export function BulkPriceUpdate() {
                       <td className="py-4 px-4 font-mono text-xs font-semibold text-slate-600">{p.sku}</td>
                       <td className="py-4 px-6 font-bold text-slate-900">{p.name}</td>
                       <td className="py-4 px-6 text-right font-mono text-xs">${cost.toFixed(2)}</td>
-                      <td className="py-4 px-6 text-right font-mono text-xs">${currentPrice.toFixed(2)}</td>
+                      <td className="py-4 px-6 text-right font-mono text-xs">{formatRefAmount(currentPrice)}</td>
                       <td className="py-4 px-6 text-right font-mono text-xs text-slate-500">{currentMargin}%</td>
                       <td className="py-4 px-6 text-right font-mono font-bold text-indigo-700 bg-indigo-50/40 text-base">
-                        ${projectedPrice.toFixed(2)}
+                        {formatRefAmount(projectedPrice)}
                       </td>
                     </tr>
                   );

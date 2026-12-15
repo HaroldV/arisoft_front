@@ -25,6 +25,7 @@ import apiClient from '@/infrastructure/api/api-client';
 import { ActionTooltip } from '@/components/ActionTooltip';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { DELIVERY_TYPES, DELIVERY_TYPE_LABELS, DeliveryType, formatPaymentMethod } from '@/constants/domain-constants';
+import { formatRefAmount, formatBsAmount } from '@/utils/currencyFormat';
 
 interface DeliveryNoteItem {
   id?: string;
@@ -86,12 +87,24 @@ export default function DeliveryNotesList() {
   const [invoiceNumber, setInvoiceNumber] = useState<string>('FACT-2026-00104');
   const [controlNumber, setControlNumber] = useState<string>('00-00104');
   const [isBilling, setIsBilling] = useState(false);
+  const [printPaperMode, setPrintPaperMode] = useState<'80mm' | 'a4'>('80mm');
 
-  // BCV Official Live Rates
+  // BCV Official Live Rates & Company Profile
   const [bcvUsdRate, setBcvUsdRate] = useState<number>(36.5);
   const [bcvEurRate, setBcvEurRate] = useState<number>(39.8);
   const [currencyMode, setCurrencyMode] = useState<string>('BCV_USD');
   const [manualTenantRate, setManualTenantRate] = useState<number>(36.5);
+  const [companyProfile, setCompanyProfile] = useState<{
+    company_name?: string;
+    commercial_name?: string;
+    tax_id?: string;
+    fiscal_address?: string;
+    phone?: string;
+    logo_url?: string;
+    taxpayer_type?: string;
+    is_withholding_agent?: boolean;
+    receipt_footer?: string;
+  } | null>(null);
 
   const fetchLiveRates = async () => {
     try {
@@ -111,10 +124,11 @@ export default function DeliveryNotesList() {
         setBcvEurRate(eur);
       }
 
-      if (profileRes.status === 'fulfilled' && profileRes.value?.data?.settings) {
+      if (profileRes.status === 'fulfilled' && profileRes.value?.data) {
+        setCompanyProfile(profileRes.value.data);
         const settings = profileRes.value.data.settings;
-        if (settings.currencyMode) setCurrencyMode(settings.currencyMode);
-        if (settings.manualRate) setManualTenantRate(Number(settings.manualRate));
+        if (settings?.currencyMode) setCurrencyMode(settings.currencyMode);
+        if (settings?.manualRate) setManualTenantRate(Number(settings.manualRate));
       }
     } catch (err) {
       console.error('Error fetching live rates in DeliveryNotesList:', err);
@@ -314,7 +328,7 @@ export default function DeliveryNotesList() {
       )}
 
       {/* Header Container */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="print-hide-when-ticket bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-4">
           <div className="bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-xl p-3">
             <Truck className="w-6 h-6" />
@@ -331,7 +345,7 @@ export default function DeliveryNotesList() {
       </div>
 
       {/* Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
+      <div className="print-hide-when-ticket bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
           <input
@@ -345,7 +359,7 @@ export default function DeliveryNotesList() {
       </div>
 
       {/* Main Data Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="print-hide-when-ticket bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -354,7 +368,7 @@ export default function DeliveryNotesList() {
                 <th className="py-3.5 px-4">Cliente</th>
                 <th className="py-3.5 px-4">Modalidad y Entrega / Transporte</th>
                 <th className="py-3.5 px-4">Método Pago</th>
-                <th className="py-3.5 px-4 text-right">Total ($ USD)</th>
+                <th className="py-3.5 px-4 text-right">Total (REF)</th>
                 <th className="py-3.5 px-4 text-right">Total (Bs.)</th>
                 <th className="py-3.5 px-4 text-center">Estado</th>
                 <th className="py-3.5 px-4 text-center">Acciones</th>
@@ -407,7 +421,7 @@ export default function DeliveryNotesList() {
                       )}
                     </td>
                     <td className="py-3.5 px-4 text-right font-mono font-bold text-indigo-600">
-                      ${Number(item.total_usd || 0).toFixed(2)}
+                      {formatRefAmount(item.total_usd)}
                     </td>
                     <td className="py-3.5 px-4 text-right font-mono text-slate-600 text-xs">
                       Bs. {Number(item.total_bs || 0).toFixed(2)}
@@ -468,10 +482,10 @@ export default function DeliveryNotesList() {
 
       {/* Modal Ver Detalle de Nota de Entrega (Sally Enterprise UX Standard) */}
       {viewingDelivery && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+        <div className="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="print-modal-card bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
             {/* Header Fijo */}
-            <div className="flex justify-between items-center px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 via-white to-indigo-50/30 shrink-0">
+            <div className="print:hidden no-print flex justify-between items-center px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 via-white to-indigo-50/30 shrink-0">
               <div className="flex items-center gap-3.5">
                 <div className="bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-xl p-3 shadow-md shadow-indigo-100 flex items-center justify-center">
                   <Truck className="w-5 h-5" />
@@ -513,8 +527,8 @@ export default function DeliveryNotesList() {
               </button>
             </div>
 
-            {/* Modal Body */}
-            <div className="p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
+            {/* Modal Body (Web View) */}
+            <div className="print:hidden no-print p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
               {/* 4-Column Metadata Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
                 <div className="p-4 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:border-indigo-200 transition-all">
@@ -561,8 +575,8 @@ export default function DeliveryNotesList() {
                         <th className="py-3 px-4">SKU</th>
                         <th className="py-3 px-4">Producto / Concepto</th>
                         <th className="py-3 px-4 text-center">Cant.</th>
-                        <th className="py-3 px-4 text-right">Precio ($)</th>
-                        <th className="py-3 px-4 text-right">Subtotal ($)</th>
+                        <th className="py-3 px-4 text-right">Precio (REF)</th>
+                        <th className="py-3 px-4 text-right">Subtotal (REF)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -580,8 +594,8 @@ export default function DeliveryNotesList() {
                                   {qty}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-right font-mono font-bold text-slate-700 text-sm">${price.toFixed(2)}</td>
-                              <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 text-sm">${subtotal.toFixed(2)}</td>
+                              <td className="py-3 px-4 text-right font-mono font-bold text-slate-700 text-sm">{formatRefAmount(price)}</td>
+                              <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 text-sm">{formatRefAmount(subtotal)}</td>
                             </tr>
                           );
                         })
@@ -608,7 +622,7 @@ export default function DeliveryNotesList() {
                 <div className="text-right w-full sm:w-auto border-t sm:border-t-0 pt-3 sm:pt-0 border-indigo-100/80">
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-0.5">Monto Total Liquidado</span>
                   <p className="font-mono font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-                    ${Number(viewingDelivery.total_usd || 0).toFixed(2)} USD
+                    {formatRefAmount(viewingDelivery.total_usd)}
                   </p>
                   <p className="text-xs font-mono font-bold text-slate-600 mt-1">
                     Equivalente en moneda nacional: <span className="text-slate-900 font-black">Bs. {Number(viewingDelivery.total_bs || 0).toFixed(2)}</span>
@@ -617,16 +631,215 @@ export default function DeliveryNotesList() {
               </div>
             </div>
 
+            {/* Comprobante Térmico 80mm Dedicado (Misma estructura que Ticket de Factura) */}
+            {(() => {
+              const itemsList = viewingDelivery.items || [];
+              const rawRate = Number(viewingDelivery.exchange_rate);
+              const appliedRate = Number.isFinite(rawRate) && rawRate > 0
+                ? rawRate
+                : (Number.isFinite(bcvUsdRate) && bcvUsdRate > 0 ? bcvUsdRate : 36.5);
+              const computedSubtotalUsd = itemsList.reduce((acc, it) => {
+                const qty = Number(it.quantity || 0);
+                const price = Number(it.unit_price_usd || 0);
+                const hasSub = it.subtotal_usd !== '' && it.subtotal_usd !== null && it.subtotal_usd !== undefined && Number.isFinite(Number(it.subtotal_usd));
+                return acc + (hasSub ? Number(it.subtotal_usd) : qty * price);
+              }, 0);
+              const computedTaxUsd = itemsList.reduce((acc, it) => acc + Number(it.tax_usd || 0), 0);
+              const totalUsdVal = Number(viewingDelivery.total_usd || 0);
+              const totalBsVal = Number(viewingDelivery.total_bs || totalUsdVal * appliedRate);
+              const subtotalUsd = itemsList.length > 0 ? computedSubtotalUsd : totalUsdVal;
+              const taxUsd = itemsList.length > 0 ? computedTaxUsd : 0;
+              const subtotalVes = subtotalUsd * appliedRate;
+              const taxVes = taxUsd * appliedRate;
+              const modeInfo = getDeliveryModeInfo(viewingDelivery);
+
+              return (
+                <div className={`hidden print:block ${printPaperMode === 'a4' ? 'print-ticket-a4' : 'print-ticket-area'} font-mono text-black bg-white p-0 space-y-3 text-xs`}>
+                  {/* Emisor */}
+                  {companyProfile && (
+                    <div className="text-center border-b border-dashed border-black pb-2.5 space-y-0.5">
+                      {companyProfile.logo_url && (
+                        <img src={companyProfile.logo_url} alt="Logo" className="h-8 object-contain mx-auto mb-1" />
+                      )}
+                      <p className="font-bold uppercase font-sans text-xs">
+                        {companyProfile.commercial_name || companyProfile.company_name}
+                      </p>
+                      {companyProfile.tax_id && (
+                        <p className="text-[10px] font-bold">RIF: {companyProfile.tax_id}</p>
+                      )}
+                      {companyProfile.fiscal_address && (
+                        <p className="text-[9px] leading-tight font-sans">{companyProfile.fiscal_address}</p>
+                      )}
+                      {companyProfile.phone && (
+                        <p className="text-[9px]">Tlf: {companyProfile.phone}</p>
+                      )}
+                      {companyProfile.taxpayer_type && (
+                        <p className="text-[9px] font-bold uppercase tracking-wider mt-0.5 font-sans">
+                          {companyProfile.taxpayer_type === 'SPECIAL'
+                            ? 'Contribuyente Especial'
+                            : companyProfile.taxpayer_type === 'FORMAL'
+                              ? 'Contribuyente Formal'
+                              : 'Contribuyente Ordinario'}
+                        </p>
+                      )}
+                      {companyProfile.taxpayer_type === 'SPECIAL' && companyProfile.is_withholding_agent && (
+                        <p className="text-[9px] font-black tracking-tight">AGENTE DE RETENCIÓN DE IVA</p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Título y Metadatos (estilo Ticket de Factura) */}
+                  <div className="border-b border-dashed border-black pb-2.5 space-y-1 text-[10px]">
+                    <p className="text-center font-bold uppercase text-xs tracking-wider pb-1">
+                      NOTA DE ENTREGA
+                    </p>
+                    <p className="flex justify-between gap-2">
+                      <span>Nota Entrega Nro:</span>
+                      <span className="font-bold text-right">{viewingDelivery.document_number}</span>
+                    </p>
+                    <p className="flex justify-between gap-2">
+                      <span>Cliente:</span>
+                      <span className="font-bold text-right">{viewingDelivery.client_name || 'Cliente Genérico'}</span>
+                    </p>
+                    <p className="flex justify-between gap-2">
+                      <span>RIF/C.I.:</span>
+                      <span className="font-bold text-right">{viewingDelivery.client_tax_id || '-'}</span>
+                    </p>
+                    <p className="flex justify-between gap-2">
+                      <span>Despacho/Transporte:</span>
+                      <span className="font-bold text-right">
+                        {viewingDelivery.carrier_name
+                          ? `${modeInfo.label} (${viewingDelivery.carrier_name})`
+                          : modeInfo.label}
+                      </span>
+                    </p>
+                    {(viewingDelivery.driver_name || viewingDelivery.vehicle_plate) && (
+                      <p className="flex justify-between gap-2">
+                        <span>Conductor/Placa:</span>
+                        <span className="font-bold text-right">
+                          {[viewingDelivery.driver_name, viewingDelivery.vehicle_plate].filter(Boolean).join(' / ') || '-'}
+                        </span>
+                      </p>
+                    )}
+                    <p className="flex justify-between gap-2">
+                      <span>Método de Pago:</span>
+                      <span className="font-bold text-right">
+                        {getPaymentMethodLabel(viewingDelivery.payment_method) || 'Por definir'}
+                      </span>
+                    </p>
+                    <p className="flex justify-between gap-2 text-[9px]">
+                      <span>Fecha:</span>
+                      <span>
+                        {viewingDelivery.issue_date ||
+                          viewingDelivery.created_at?.split('T')[0] ||
+                          new Date().toLocaleDateString('es-VE')}
+                      </span>
+                    </p>
+                  </div>
+
+                  {/* Renglones */}
+                  <div className="space-y-1.5 text-[10px]">
+                    {itemsList.length > 0 ? (
+                      itemsList.map((it, idx) => {
+                        const qty = Number(it.quantity || 0);
+                        const price = Number(it.unit_price_usd || 0);
+                        const hasSub = it.subtotal_usd !== '' && it.subtotal_usd !== null && it.subtotal_usd !== undefined && Number.isFinite(Number(it.subtotal_usd));
+                        const lineSubUsd = hasSub ? Number(it.subtotal_usd) : qty * price;
+                        const lineSubVes = lineSubUsd * appliedRate;
+                        return (
+                          <div key={it.id || idx} className="flex justify-between items-start gap-2">
+                            <span className="flex-1 min-w-0 break-words">
+                              {it.product_name} (x{qty})
+                            </span>
+                            <div className="text-right shrink-0">
+                              <div className="font-bold">{formatRefAmount(lineSubUsd)}</div>
+                              <div className="text-[9px]">{formatBsAmount(lineSubVes)}</div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="text-[9px] italic">Sin ítems detallados</div>
+                    )}
+                  </div>
+
+                  {/* Resumen de Totales */}
+                  <div className="border border-dashed border-black p-2 space-y-1 font-sans text-[10px]">
+                    <div className="flex justify-between">
+                      <span>Subtotal:</span>
+                      <span className="font-mono font-bold">{formatBsAmount(subtotalVes)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>IVA:</span>
+                      <span className="font-mono font-bold">{formatBsAmount(taxVes)}</span>
+                    </div>
+                    <div className="flex justify-between items-baseline pt-1 border-t border-black">
+                      <span className="font-bold uppercase tracking-wider">Total USD:</span>
+                      <span className="font-black font-mono text-xs">{formatRefAmount(totalUsdVal)}</span>
+                    </div>
+                    <div className="flex justify-between font-mono font-bold">
+                      <span>TOTAL Bs.:</span>
+                      <span>{formatBsAmount(totalBsVal)}</span>
+                    </div>
+                    <div className="flex justify-between font-mono">
+                      <span>Tasa BCV:</span>
+                      <span>{formatBsAmount(appliedRate)}</span>
+                    </div>
+                  </div>
+
+                  {/* Leyenda No Fiscal */}
+                  <div className="border-t border-dashed border-black pt-2 text-center font-bold text-[9px] font-sans">
+                    DOCUMENTO NO FISCAL / SIN DERECHO A CRÉDITO FISCAL
+                  </div>
+
+                  {companyProfile?.receipt_footer && (
+                    <div className="border-t border-dashed border-black pt-2 text-center text-[9px] leading-relaxed font-sans whitespace-pre-line">
+                      {companyProfile.receipt_footer}
+                    </div>
+                  )}
+
+                  {/* Bloque corto de firma */}
+                  <div className="border-t border-dashed border-black pt-2 space-y-2 text-[9px]">
+                    <div className="pt-2 border-b border-black">Firma Recibido:</div>
+                    <div className="pt-1.5 border-b border-black">C.I.:</div>
+                    <div className="pt-1.5 border-b border-black">Fecha:</div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Footer Fijo */}
-            <div className="flex justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/80 shrink-0">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="flex items-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-semibold rounded-xl text-sm transition-all cursor-pointer"
-              >
-                <Printer className="w-4 h-4 text-slate-600" />
-                <span>Imprimir Guía</span>
-              </button>
+            <div className="print:hidden no-print flex flex-wrap justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/80 shrink-0 gap-3">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center bg-slate-200/70 p-0.5 rounded-xl text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPrintPaperMode('80mm')}
+                    className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      printPaperMode === '80mm' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Tickera 80mm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrintPaperMode('a4')}
+                    className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      printPaperMode === 'a4' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Carta / A4
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-semibold rounded-xl text-sm transition-all cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-slate-600" />
+                  <span>Imprimir Guía</span>
+                </button>
+              </div>
               <div className="flex items-center gap-3">
                 {viewingDelivery.status !== 'INVOICED' && (
                   <button
@@ -860,7 +1073,7 @@ export default function DeliveryNotesList() {
                       </div>
                       <div className="text-right">
                         <p className="text-2xl font-black font-mono text-slate-900 tracking-tight">
-                          ${totalUsd.toFixed(2)} USD
+                          {formatRefAmount(totalUsd)}
                         </p>
                         <p className="text-xs font-mono font-bold text-slate-600 mt-0.5">
                           Bs. {recalculatedBs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

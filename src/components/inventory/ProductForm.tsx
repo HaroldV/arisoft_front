@@ -23,6 +23,7 @@ import {
   QrCode
 } from 'lucide-react';
 import apiClient from '@/infrastructure/api/api-client';
+import { formatRefAmount } from '@/utils/currencyFormat';
 import { SearchableSelect } from '@/components/SearchableSelect';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { BarcodeScannerModal } from './subcomponents/BarcodeScannerModal';
@@ -722,7 +723,7 @@ export const ProductForm: React.FC = () => {
                   </div>
                   {prod.priceUsd !== undefined && (
                     <span className="text-xs font-mono font-bold text-emerald-600">
-                      ${prod.priceUsd.toFixed(2)}
+                      {formatRefAmount(prod.priceUsd)}
                     </span>
                   )}
                 </div>
