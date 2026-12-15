@@ -18,6 +18,7 @@ import {
   Layers,
   Sparkles
 } from 'lucide-react';
+import { formatRefAmount } from '@/utils/currencyFormat';
 import { ActionTooltip } from '@/components/ActionTooltip';
 import { CommercialQuotation } from '../types';
 
@@ -81,7 +82,7 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
   return (
     <div className="space-y-4">
       {/* Search & Actions Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div className="print-hide-when-ticket bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-3">
         <div className="relative w-full sm:w-96">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
           <input
@@ -99,7 +100,7 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
       </div>
 
       {/* Table Container */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="print-hide-when-ticket bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-100 bg-slate-50/50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -108,7 +109,7 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
                 <th className="py-3.5 px-4 font-bold">Cliente / RIF</th>
                 <th className="py-3.5 px-4 font-bold">Vendedor</th>
                 <th className="py-3.5 px-4 font-bold">Fecha / Vence</th>
-                <th className="py-3.5 px-4 font-bold text-right">Total ($ USD)</th>
+                <th className="py-3.5 px-4 font-bold text-right">Total (REF)</th>
                 <th className="py-3.5 px-4 font-bold text-center">Estado</th>
                 <th className="py-3.5 px-4 font-bold text-center">Acciones</th>
               </tr>
@@ -143,7 +144,7 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
                   </td>
                   <td className="py-3.5 px-4 text-right">
                     <div className="font-mono font-bold text-slate-900 text-xs">
-                      ${Number(doc.total_usd).toFixed(2)}
+                      {formatRefAmount(doc.total_usd)}
                     </div>
                     <div className="font-mono text-[10px] text-slate-400">
                       Bs. {Number(doc.total_bs).toFixed(2)}
@@ -181,10 +182,10 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
 
       {/* Modal de Detalle de Cotización */}
       {selectedDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+        <div className="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="print-modal-card bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
             {/* Header Fijo */}
-            <div className="flex justify-between items-center px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-indigo-50/80 via-white to-violet-50/40 shrink-0">
+            <div className="print:hidden no-print flex justify-between items-center px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-indigo-50/80 via-white to-violet-50/40 shrink-0">
               <div className="flex items-center gap-3.5">
                 <div className="bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-xl p-2.5 shadow-md shadow-indigo-100 flex items-center justify-center">
                   <FileText className="w-5 h-5" />
@@ -209,7 +210,7 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 space-y-5 overflow-y-auto flex-1 custom-scrollbar">
+            <div className="print-document-area p-6 space-y-5 overflow-y-auto flex-1 custom-scrollbar">
               
               {/* Metadatos en Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -230,7 +231,7 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
                 </div>
                 <div className="p-3 bg-indigo-50/70 border border-indigo-100 rounded-xl text-right">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 block mb-0.5">Total Estimado</span>
-                  <span className="font-mono font-black text-indigo-900 text-base block">${Number(selectedDoc.total_usd).toFixed(2)}</span>
+                  <span className="font-mono font-black text-indigo-900 text-base block">{formatRefAmount(selectedDoc.total_usd)}</span>
                   <span className="font-mono text-[10px] text-indigo-600">Bs. {Number(selectedDoc.total_bs).toFixed(2)}</span>
                 </div>
               </div>
@@ -242,8 +243,8 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
                     <tr>
                       <th className="px-4 py-2.5">Producto</th>
                       <th className="px-4 py-2.5 text-center">Cant.</th>
-                      <th className="px-4 py-2.5 text-right">Precio Unit. ($)</th>
-                      <th className="px-4 py-2.5 text-right">Subtotal ($)</th>
+                      <th className="px-4 py-2.5 text-right">Precio Unit. (REF)</th>
+                      <th className="px-4 py-2.5 text-right">Subtotal (REF)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -259,10 +260,10 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
                           {item.quantity}
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono font-semibold text-slate-700">
-                          ${Number(item.unit_price_usd).toFixed(2)}
+                          {formatRefAmount(item.unit_price_usd)}
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900">
-                          ${Number(item.subtotal_usd || (Number(item.quantity) * Number(item.unit_price_usd))).toFixed(2)}
+                          {formatRefAmount(item.subtotal_usd ?? (Number(item.quantity) * Number(item.unit_price_usd)))}
                         </td>
                       </tr>
                     ))}
@@ -279,7 +280,7 @@ export const QuotationsTable: React.FC<QuotationsTableProps> = ({
             </div>
 
             {/* Footer Fijo */}
-            <div className="flex justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+            <div className="print:hidden no-print flex justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
               <button
                 type="button"
                 onClick={() => setSelectedDoc(null)}

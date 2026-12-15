@@ -22,6 +22,7 @@ import ProductCombobox, { CatalogProduct } from './ProductCombobox';
 import ClientCombobox, { ClientOption } from './ClientCombobox';
 import { ActionTooltip } from '@/components/ActionTooltip';
 import { CurrencyInput } from '@/components/CurrencyInput';
+import { formatRefAmount } from '@/utils/currencyFormat';
 
 interface QuotationItem {
   id?: string;
@@ -244,7 +245,7 @@ export default function QuotationsList() {
       )}
 
       {/* Header Container */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="print-hide-when-ticket bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-4">
           <div className="bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-xl p-3">
             <FileText className="w-6 h-6" />
@@ -272,7 +273,7 @@ export default function QuotationsList() {
       </div>
 
       {/* Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
+      <div className="print-hide-when-ticket bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
           <input
@@ -286,7 +287,7 @@ export default function QuotationsList() {
       </div>
 
       {/* Main Data Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="print-hide-when-ticket bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -296,7 +297,7 @@ export default function QuotationsList() {
                 <th className="py-3.5 px-4">Fecha Cotización</th>
                 <th className="py-3.5 px-4">Vigencia</th>
                 <th className="py-3.5 px-4">Método Pago</th>
-                <th className="py-3.5 px-4 text-right">Total ($ USD)</th>
+                <th className="py-3.5 px-4 text-right">Total (REF)</th>
                 <th className="py-3.5 px-4 text-right">Total (Bs.)</th>
                 <th className="py-3.5 px-4 text-center">Estado</th>
                 <th className="py-3.5 px-4 text-center">Acciones</th>
@@ -332,7 +333,7 @@ export default function QuotationsList() {
                     )}
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono font-bold text-indigo-600">
-                    ${Number(item.total_usd || 0).toFixed(2)}
+                    {formatRefAmount(item.total_usd)}
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono text-slate-600 text-xs">
                     Bs. {Number(item.total_bs || 0).toFixed(2)}
@@ -618,14 +619,14 @@ export default function QuotationsList() {
                             Resumen Estimado de Cotización
                           </p>
                           <p className="text-xs text-indigo-700/80 font-medium">
-                            Subtotal: ${subtotalUsd.toFixed(2)} + IVA 16%: ${taxUsd.toFixed(2)}
+                            Subtotal: {formatRefAmount(subtotalUsd)} + IVA 16%: {formatRefAmount(taxUsd)}
                           </p>
                         </div>
                         <div className="text-right">
                           <div className="flex items-baseline justify-end gap-2">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total:</span>
+                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total USD:</span>
                             <span className="font-mono text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                              ${totalUsd.toFixed(2)} USD
+                              {formatRefAmount(totalUsd)}
                             </span>
                           </div>
                           <p className="text-xs font-mono font-bold text-slate-600 text-right mt-0.5">
@@ -662,10 +663,10 @@ export default function QuotationsList() {
 
       {/* Detail Modal (Sally Enterprise UX Standard) */}
       {viewingDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+        <div className="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="print-modal-card bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
             {/* Header Fijo */}
-            <div className="flex justify-between items-center px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 via-white to-indigo-50/30 shrink-0">
+            <div className="print:hidden no-print flex justify-between items-center px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 via-white to-indigo-50/30 shrink-0">
               <div className="flex items-center gap-3.5">
                 <div className="bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-xl p-3 shadow-md shadow-indigo-100 flex items-center justify-center">
                   <FileText className="w-5 h-5" />
@@ -706,7 +707,7 @@ export default function QuotationsList() {
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
+            <div className="print-document-area p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
               {/* 4-Column Metadata Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
                 <div className="p-4 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:border-indigo-200 transition-all">
@@ -746,8 +747,8 @@ export default function QuotationsList() {
                         <th className="py-3 px-4">SKU</th>
                         <th className="py-3 px-4">Producto / Concepto</th>
                         <th className="py-3 px-4 text-center">Cant.</th>
-                        <th className="py-3 px-4 text-right">Precio ($)</th>
-                        <th className="py-3 px-4 text-right">Subtotal ($)</th>
+                        <th className="py-3 px-4 text-right">Precio (REF)</th>
+                        <th className="py-3 px-4 text-right">Subtotal (REF)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -765,8 +766,8 @@ export default function QuotationsList() {
                                   {qty}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-right font-mono font-bold text-slate-700 text-sm">${price.toFixed(2)}</td>
-                              <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 text-sm">${subtotal.toFixed(2)}</td>
+                              <td className="py-3 px-4 text-right font-mono font-bold text-slate-700 text-sm">{formatRefAmount(price)}</td>
+                              <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 text-sm">{formatRefAmount(subtotal)}</td>
                             </tr>
                           );
                         })
@@ -793,7 +794,7 @@ export default function QuotationsList() {
                 <div className="text-right w-full sm:w-auto border-t sm:border-t-0 pt-3 sm:pt-0 border-indigo-100/80">
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-0.5">Monto Total Liquidado</span>
                   <p className="font-mono font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-                    ${Number(viewingDoc.total_usd || 0).toFixed(2)} USD
+                    {formatRefAmount(viewingDoc.total_usd)}
                   </p>
                   <p className="text-xs font-mono font-bold text-slate-600 mt-1">
                     Equivalente en moneda nacional: <span className="text-slate-900 font-black">Bs. {Number(viewingDoc.total_bs || 0).toFixed(2)}</span>
@@ -803,7 +804,7 @@ export default function QuotationsList() {
             </div>
 
             {/* Footer Fijo */}
-            <div className="flex justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/80 shrink-0">
+            <div className="print:hidden no-print flex justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/80 shrink-0">
               <button
                 type="button"
                 onClick={() => window.print()}

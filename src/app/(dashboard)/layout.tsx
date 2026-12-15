@@ -348,20 +348,24 @@ export default function DashboardLayout({
   const breadcrumbs = getBreadcrumbItems();
 
   return (
-    <div className="bg-slate-50 min-h-screen">
-      <Sidebar 
-        isOpen={isSidebarOpen} 
-        onClose={() => setIsSidebarOpen(false)} 
-        onToggle={() => setIsSidebarOpen(prev => !prev)} 
-      />
+    <div className="bg-slate-50 min-h-screen print:bg-white print:min-h-0">
+      <div className="print:hidden">
+        <Sidebar 
+          isOpen={isSidebarOpen} 
+          onClose={() => setIsSidebarOpen(false)} 
+          onToggle={() => setIsSidebarOpen(prev => !prev)} 
+        />
+      </div>
       <div className={cn(
-        "flex flex-col min-h-screen transition-all duration-300 ease-in-out",
+        "flex flex-col min-h-screen transition-all duration-300 ease-in-out print:ml-0 print:min-h-0",
         isSidebarOpen ? "lg:ml-64" : "ml-0"
       )}>
-        <SandboxBanner />
+        <div className="print:hidden">
+          <SandboxBanner />
+        </div>
         {/* Top Header con Breadcrumb y Monitor de Divisas Proporcional y Responsivo */}
         {/* Header - Aumentado de tamaño y presencia ejecutiva según diseño Sally */}
-        <header className="h-18 sm:h-20 bg-white border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 shadow-2xs gap-3 min-w-0 transition-all">
+        <header className="h-18 sm:h-20 bg-white border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 shadow-2xs gap-3 min-w-0 transition-all print:hidden">
           
           <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
             {/* Botón Toggle en Cabecera (Accesible en todos los dispositivos) */}
@@ -533,19 +537,19 @@ export default function DashboardLayout({
 
         {/* Main Content Area */}
         <main className={cn(
-          "flex-1 min-w-0 w-full overflow-x-hidden",
+          "flex-1 min-w-0 w-full overflow-x-hidden print:p-0 print:overflow-visible",
           pathname === '/pos' || pathname === '/sales/quotations'
             ? "p-2 sm:p-4 lg:p-6"
             : "p-3.5 sm:p-6 lg:p-8"
         )}>
-          <div className="max-w-[1600px] mx-auto min-w-0 w-full">
+          <div className="max-w-[1600px] mx-auto min-w-0 w-full print:max-w-none">
             {children}
           </div>
         </main>
 
         {/* Footer (Oculto en terminales tipo POS y Cotizaciones para fijar la interfaz sin desbordamiento) */}
         {pathname !== '/pos' && pathname !== '/sales/quotations' && (
-          <footer className="py-6 px-8 bg-white border-t border-slate-200 text-center">
+          <footer className="py-6 px-8 bg-white border-t border-slate-200 text-center print:hidden">
             <p className="text-xs text-slate-400">
               © 2026 Ari Soft - Administración Resiliente e Inteligente. Todos los derechos reservados.
             </p>

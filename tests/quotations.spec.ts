@@ -31,7 +31,7 @@ test.describe('Quotations POS-Style Flow and Modal Validation', () => {
       await addProductBtn.click();
     } else {
       // Fallback click on product card
-      await page.locator('.cursor-pointer').filter({ hasText: '$' }).first().click();
+      await page.locator('.cursor-pointer').filter({ hasText: 'REF' }).first().click();
     }
 
     // 5. Verify button "Generar Cotización" is clickable and opens modal

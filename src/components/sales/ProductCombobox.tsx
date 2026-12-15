@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, ChevronDown, Check } from 'lucide-react';
+import { formatRefAmount } from '@/utils/currencyFormat';
 
 export interface CatalogProduct {
   id: string;
@@ -155,7 +156,7 @@ export default function ProductCombobox({
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="font-mono text-xs font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
-                        ${Number(price || 0).toFixed(2)}
+                        {formatRefAmount(price)}
                       </span>
                       {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
                     </div>

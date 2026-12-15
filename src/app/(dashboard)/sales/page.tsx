@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import apiClient from '@/infrastructure/api/api-client';
 import { ActionTooltip } from '@/components/ActionTooltip';
+import { formatRefAmount, formatBsAmount } from '@/utils/currencyFormat';
 import { Modal } from '@/components/Modal';
 
 interface SaleSummary {
@@ -96,6 +97,7 @@ export default function SalesHistoryPage() {
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
   const [saleDetail, setSaleDetail] = useState<SaleDetail | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [printPaperMode, setPrintPaperMode] = useState<'80mm' | 'a4'>('80mm');
 
   // Note Detail Modal State (For printing/viewing notes)
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
@@ -353,7 +355,7 @@ export default function SalesHistoryPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="flex items-center gap-4">
+      <div className="print-hide-when-ticket flex items-center gap-4">
         <div className="bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-xl p-3">
           <ShoppingCart className="h-6 w-6" />
         </div>
@@ -373,7 +375,7 @@ export default function SalesHistoryPage() {
         </div>
       )}
 
-      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="print-hide-when-ticket bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="relative w-full max-w-md">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-400" />
           <input
@@ -386,7 +388,7 @@ export default function SalesHistoryPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="print-hide-when-ticket bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         {isLoading ? (
           <div className="py-20 flex flex-col items-center justify-center space-y-3">
             <Loader2 className="h-8 w-8 text-indigo-600 animate-spin" />
@@ -403,10 +405,10 @@ export default function SalesHistoryPage() {
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   <th className="py-4 px-6">Ticket ID</th>
-                  <th className="py-4 px-6">Factura / Control</th>
+                  <th className="py-4 px-6">Documento / Control</th>
                   <th className="py-4 px-6">Cajero</th>
                   <th className="py-4 px-6 text-center">Estado / Notas</th>
-                  <th className="py-4 px-6">Total USD</th>
+                  <th className="py-4 px-6">Total (REF)</th>
                   <th className="py-4 px-6">Total VES</th>
                   <th className="py-4 px-6">Fecha / Hora</th>
                   <th className="py-4 px-6 text-right">Acciones</th>
@@ -418,10 +420,26 @@ export default function SalesHistoryPage() {
                     <td className="py-4 px-6 font-mono text-xs font-semibold text-slate-500">#{s.id.substring(0, 8).toUpperCase()}</td>
                     <td className="py-4 px-6 font-mono text-xs text-slate-800">
                       {s.invoice_number ? (
-                        <div className="flex flex-col">
-                          <span className="font-bold text-slate-950">{s.invoice_number}</span>
-                          <span className="text-[10px] text-slate-400">Ctrl: {s.control_number}</span>
-                        </div>
+                        (() => {
+                          const isDeliveryNote = s.invoice_number.startsWith('NDE-') || s.invoice_number.startsWith('NE-');
+                          return (
+                            <div className="flex flex-col items-start gap-0.5">
+                              <span className={`text-[9px] font-sans font-bold uppercase px-1.5 py-0.5 rounded border ${
+                                isDeliveryNote
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                              }`}>
+                                {isDeliveryNote ? 'Nota de Entrega' : 'Factura'}
+                              </span>
+                              <span className="font-bold text-slate-950">{s.invoice_number}</span>
+                              {!isDeliveryNote && s.control_number ? (
+                                <span className="text-[10px] text-slate-400">Ctrl: {s.control_number}</span>
+                              ) : (
+                                <span className="text-[10px] text-slate-400 italic">Documento no fiscal</span>
+                              )}
+                            </div>
+                          );
+                        })()
                       ) : (
                         <span className="text-slate-400 italic">No fiscal (Pre-registro)</span>
                       )}
@@ -474,7 +492,7 @@ export default function SalesHistoryPage() {
                         )}
                       </div>
                     </td>
-                    <td className="py-4 px-6 font-semibold">${Number(s.total_amount_usd).toFixed(2)}</td>
+                    <td className="py-4 px-6 font-semibold">{formatRefAmount(s.total_amount_usd)}</td>
                     <td className="py-4 px-6 font-medium text-slate-500">{(s.total_amount_usd * s.exchange_rate_applied).toLocaleString('es-VE')} Bs.</td>
                     <td className="py-4 px-6 text-slate-400 text-xs">
                       {new Date(s.created_at).toLocaleString()}
@@ -522,9 +540,9 @@ export default function SalesHistoryPage() {
 
       {/* Sale Detail Receipt Drawer Modal */}
       {selectedSaleId && !isEmittingNote && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-100 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+        <div className="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <div className="print-modal-card bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-100 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+            <div className="print:hidden no-print flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-slate-50/50">
               <h3 className="text-base font-bold text-slate-900">Detalle de Ticket</h3>
               <button 
                 onClick={() => { setSelectedSaleId(null); setSaleDetail(null); }} 
@@ -540,7 +558,7 @@ export default function SalesHistoryPage() {
                 <span className="text-xs text-slate-400 font-semibold">Cargando ticket...</span>
               </div>
             ) : (
-              <div className="p-6 space-y-5 overflow-y-auto max-h-[80vh]">
+              <div className={`${printPaperMode === 'a4' ? 'print-ticket-a4' : 'print-ticket-area'} p-6 space-y-5 overflow-y-auto max-h-[80vh]`}>
                 {companyProfile && (
                   <div className="text-center border-b border-dashed border-slate-200 pb-3 space-y-0.5 text-xs font-mono text-slate-700">
                     {companyProfile.logo_url && (
@@ -564,19 +582,29 @@ export default function SalesHistoryPage() {
                 )}
 
                 {/* Header info */}
-                <div className="text-xs font-mono border-b border-dashed border-slate-200 pb-3 space-y-1.5 text-slate-600">
-                  {saleDetail.invoice_number && (
-                    <>
-                      <p className="flex justify-between">
-                        <span>Factura Nro:</span>
-                        <span className="font-bold text-slate-900">{saleDetail.invoice_number}</span>
+                {(() => {
+                  const isDeliveryNote = Boolean(
+                    saleDetail.invoice_number?.startsWith('NDE-') || saleDetail.invoice_number?.startsWith('NE-')
+                  );
+                  return (
+                    <div className="text-xs font-mono border-b border-dashed border-slate-200 pb-3 space-y-1.5 text-slate-600">
+                      <p className="text-center font-bold uppercase text-xs tracking-wider pb-1 text-slate-900">
+                        {isDeliveryNote ? 'NOTA DE ENTREGA' : saleDetail.invoice_number ? 'FACTURA' : 'COMPROBANTE DE VENTA'}
                       </p>
-                      <p className="flex justify-between">
-                        <span>Nro. Control:</span>
-                        <span className="font-bold text-slate-900">{saleDetail.control_number}</span>
-                      </p>
-                    </>
-                  )}
+                      {saleDetail.invoice_number && (
+                        <>
+                          <p className="flex justify-between">
+                            <span>{isDeliveryNote ? 'Nota Entrega Nro:' : 'Factura Nro:'}</span>
+                            <span className="font-bold text-slate-900">{saleDetail.invoice_number}</span>
+                          </p>
+                          {!isDeliveryNote && saleDetail.control_number && (
+                            <p className="flex justify-between">
+                              <span>Nro. Control:</span>
+                              <span className="font-bold text-slate-900">{saleDetail.control_number}</span>
+                            </p>
+                          )}
+                        </>
+                      )}
                   <p className="flex justify-between">
                     <span>Ticket ID:</span>
                     <span className="font-bold text-slate-900">#{saleDetail.id.toUpperCase()}</span>
@@ -600,6 +628,8 @@ export default function SalesHistoryPage() {
                     <span>{new Date(saleDetail.created_at).toLocaleString()}</span>
                   </p>
                 </div>
+                  );
+                })()}
 
                 {/* Items list */}
                 <div className="space-y-3">
@@ -607,15 +637,22 @@ export default function SalesHistoryPage() {
                   <div className="space-y-2">
                     {saleDetail.items.map((item, i) => {
                       const isNegative = item.justification && item.justification.length > 0;
+                      const itemUsd = Number(item.price_at_time_usd ?? 0) * Number(item.quantity ?? 0);
+                      const itemVes = itemUsd * Number(saleDetail.exchange_rate_applied || 0);
                       return (
                         <div key={i} className={`p-3 rounded-xl border text-xs space-y-1.5 ${
                           isNegative ? 'bg-rose-50/50 border-rose-100' : 'bg-slate-50/30 border-slate-200/60'
                         }`}>
-                          <div className="flex justify-between font-semibold">
-                            <span className="text-slate-800 truncate max-w-48">{item.product_name} (x{item.quantity})</span>
-                            <span className={isNegative ? 'text-rose-600' : 'text-slate-900'}>
-                              ${(item.price_at_time_usd * item.quantity).toFixed(2)}
-                            </span>
+                          <div className="flex justify-between items-start gap-2 font-semibold">
+                            <span className="text-slate-800 flex-1 min-w-0 break-words print:whitespace-normal">{item.product_name} (x{item.quantity})</span>
+                            <div className="text-right shrink-0 font-mono">
+                              <div className={isNegative ? 'text-rose-600' : 'text-slate-900'}>
+                                {formatRefAmount(itemUsd)}
+                              </div>
+                              <div className="text-[10px] text-slate-500">
+                                {formatBsAmount(itemVes)}
+                              </div>
+                            </div>
                           </div>
                         </div>
                       );
@@ -625,17 +662,17 @@ export default function SalesHistoryPage() {
 
                 {/* Totals block */}
                 <div className="border-t border-dashed border-slate-200 pt-3 space-y-1.5 text-right font-mono text-xs">
-                  <div className="flex justify-between text-slate-600">
-                    <span>Tasa Aplicada:</span>
-                    <span>{saleDetail.exchange_rate_applied.toFixed(2)} Bs.</span>
-                  </div>
                   <div className="flex justify-between font-bold text-slate-900 text-sm">
                     <span>TOTAL USD:</span>
-                    <span>${saleDetail.total_amount_usd.toFixed(2)}</span>
+                    <span>{formatRefAmount(saleDetail.total_amount_usd)}</span>
                   </div>
-                  <div className="flex justify-between font-bold text-slate-500 text-xs">
-                    <span>TOTAL VES:</span>
-                    <span>{(saleDetail.total_amount_usd * saleDetail.exchange_rate_applied).toLocaleString('es-VE')} Bs.</span>
+                  <div className="flex justify-between font-bold text-slate-700 text-xs">
+                    <span>TOTAL Bs.:</span>
+                    <span>{formatBsAmount(Number(saleDetail.total_amount_usd || 0) * Number(saleDetail.exchange_rate_applied || 0))}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Tasa BCV:</span>
+                    <span>{formatBsAmount(saleDetail.exchange_rate_applied)}</span>
                   </div>
                 </div>
 
@@ -646,7 +683,7 @@ export default function SalesHistoryPage() {
                 )}
 
                 {/* Action buttons */}
-                <div className="flex flex-col gap-2 pt-2">
+                <div className="print:hidden no-print flex flex-col gap-2 pt-2">
                   {saleDetail.status === 'ANULADA' || saleDetail.is_annulled ? (
                     <div className="w-full p-2.5 bg-rose-50 border border-rose-200/80 rounded-xl text-center">
                       <span className="text-xs font-bold text-rose-700 flex items-center justify-center gap-1.5">
@@ -657,7 +694,7 @@ export default function SalesHistoryPage() {
                         <div className="mt-1 flex flex-wrap gap-1 justify-center">
                           {saleDetail.fiscal_notes.map(fn => (
                             <span key={fn.id} className="text-[10px] font-mono font-semibold bg-white border border-rose-200 text-rose-800 px-2 py-0.5 rounded-md">
-                              {fn.document_number} (${fn.total_usd.toFixed(2)})
+                              {fn.document_number} ({formatRefAmount(fn.total_usd)})
                             </span>
                           ))}
                         </div>
@@ -672,10 +709,30 @@ export default function SalesHistoryPage() {
                       Emitir Nota de Crédito / Débito
                     </button>
                   )}
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center bg-slate-200/70 p-0.5 rounded-xl text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setPrintPaperMode('80mm')}
+                        className={`px-2 py-1.5 rounded-lg transition-all cursor-pointer ${
+                          printPaperMode === '80mm' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        80mm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPrintPaperMode('a4')}
+                        className={`px-2 py-1.5 rounded-lg transition-all cursor-pointer ${
+                          printPaperMode === 'a4' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        Carta/A4
+                      </button>
+                    </div>
                     <button
                       onClick={() => window.print()}
-                      className="flex-1 flex items-center justify-center gap-1.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 rounded-xl font-medium text-slate-700 text-xs transition-colors cursor-pointer"
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 border border-slate-200 bg-white hover:bg-slate-50 rounded-xl font-medium text-slate-700 text-xs transition-colors cursor-pointer"
                     >
                       <Printer className="h-4 w-4" />
                       Reimprimir
@@ -696,7 +753,7 @@ export default function SalesHistoryPage() {
 
       {/* Emit Note Modal Form */}
       {isEmittingNote && saleDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+        <div className="print-hide-when-ticket fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <form onSubmit={handleSubmitNote} className="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-100 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
             <div className="flex justify-between items-start px-6 py-4 border-b border-slate-100 bg-slate-50/50">
               <div>
@@ -861,7 +918,7 @@ export default function SalesHistoryPage() {
                   <div className="text-right">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Total a Ajustar</span>
                     <span className="font-mono font-black text-xl sm:text-2xl text-slate-900 tracking-tight block">
-                      ${selectedTotalUsd.toFixed(2)}
+                      {formatRefAmount(selectedTotalUsd)}
                     </span>
                     <span className="font-mono text-xs font-bold text-slate-500 block">
                       {selectedTotalVes.toLocaleString('es-VE')} Bs.
@@ -892,9 +949,9 @@ export default function SalesHistoryPage() {
 
       {/* Note Print / Receipt Preview Modal (QR and Fiscal Leyend) */}
       {selectedNoteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-100 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+        <div className="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <div className="print-modal-card bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-100 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+            <div className="print:hidden no-print flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-slate-50/50">
               <h3 className="text-base font-bold text-slate-900">Documento de Ajuste Fiscal</h3>
               <button 
                 onClick={() => { setSelectedNoteId(null); setNoteDetail(null); }} 
@@ -910,7 +967,7 @@ export default function SalesHistoryPage() {
                 <span className="text-xs text-slate-400 font-semibold">Cargando documento fiscal...</span>
               </div>
             ) : (
-              <div className="p-6 space-y-5 overflow-y-auto max-h-[80vh] print-container">
+              <div className="print-ticket-area p-6 space-y-5 overflow-y-auto max-h-[80vh] print-container">
                 {/* Print Invoice Style header */}
                 <div className="text-center space-y-1">
                   {companyProfile ? (
@@ -966,13 +1023,13 @@ export default function SalesHistoryPage() {
                 <div className="space-y-2">
                   <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b pb-1">
                     <span>Artículo / Concepto</span>
-                    <span>Total USD</span>
+                    <span>Total (REF)</span>
                   </div>
                   <div className="space-y-1.5">
                     {noteDetail.items.map((item: any, i: number) => (
                       <div key={i} className="flex justify-between text-xs text-slate-800">
                         <span>{item.product_name} (x{item.quantity})</span>
-                        <span className="font-mono">${item.total_usd.toFixed(2)}</span>
+                        <span className="font-mono">{formatRefAmount(item.total_usd)}</span>
                       </div>
                     ))}
                   </div>
@@ -986,7 +1043,7 @@ export default function SalesHistoryPage() {
                   </div>
                   <div className="flex justify-between font-bold text-slate-900 text-sm">
                     <span>TOTAL USD:</span>
-                    <span>${noteDetail.total_usd.toFixed(2)}</span>
+                    <span>{formatRefAmount(noteDetail.total_usd)}</span>
                   </div>
                   <div className="flex justify-between font-bold text-slate-500">
                     <span>TOTAL VES:</span>
@@ -1008,7 +1065,7 @@ export default function SalesHistoryPage() {
                 </div>
 
                 {/* Action buttons */}
-                <div className="flex gap-3 pt-2 bg-white no-print">
+                <div className="print:hidden no-print flex gap-3 pt-2 bg-white">
                   <button
                     onClick={() => window.print()}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 rounded-xl font-bold text-slate-700 text-xs transition-colors cursor-pointer"

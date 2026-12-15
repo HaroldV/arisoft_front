@@ -48,6 +48,7 @@ import { DisassembleBundleModal } from '@/components/pos/subcomponents/Disassemb
 import { SmartDeBundleModal, ParentBundleOption } from '@/components/pos/subcomponents/SmartDeBundleModal';
 import { LoadQuotationModal } from '@/components/pos/subcomponents/LoadQuotationModal';
 import { CommercialQuotation } from '@/components/quotations/types';
+import { formatRefAmount, formatBsAmount } from '@/utils/currencyFormat';
 import { 
   DELIVERY_TYPES, 
   DELIVERY_TYPE_LABELS, 
@@ -171,6 +172,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
   // Success Receipt Modal
   const [completedSale, setCompletedSale] = useState<any | null>(null);
   const [companyProfile, setCompanyProfile] = useState<any | null>(null);
+  const [printPaperMode, setPrintPaperMode] = useState<'80mm' | 'a4'>('80mm');
 
   // Cash Shifts states
   const [activeShift, setActiveShift] = useState<any | null>(null);
@@ -1075,6 +1077,10 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
 
         // Priority 2: Success Receipt Modal open -> Press Enter to close ticket and start new sale
         if (completedSale) {
+          const activeEl = e.target as HTMLElement | null;
+          if (activeEl?.closest('[data-print-ticket="true"]')) {
+            return;
+          }
           e.preventDefault();
           setCompletedSale(null);
           return;
@@ -1182,18 +1188,18 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
   ]);
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-7.5rem)] sm:h-[calc(100dvh-9rem)] lg:h-[calc(100vh-12rem)] min-h-[500px] bg-slate-50 w-full rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm animate-in fade-in duration-500">
+    <div className="flex flex-col h-[calc(100dvh-7.5rem)] sm:h-[calc(100dvh-9rem)] lg:h-[calc(100vh-12rem)] min-h-[500px] bg-slate-50 w-full rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm animate-in fade-in duration-500 print:h-auto print:min-h-0 print:border-0 print:rounded-none print:bg-white print:shadow-none print:overflow-visible">
       
       {/* Fiscal Range Warning Banner */}
       {invoiceRangeError && (
-        <div className="bg-rose-50 border-b border-rose-100 px-6 py-3 flex items-center gap-3 text-rose-700 text-xs font-bold shrink-0 animate-in slide-in-from-top duration-300">
+        <div className="print-hide-when-ticket bg-rose-50 border-b border-rose-100 px-6 py-3 flex items-center gap-3 text-rose-700 text-xs font-bold shrink-0 animate-in slide-in-from-top duration-300">
           <AlertCircle className="h-4.5 w-4.5 text-rose-500 shrink-0" />
           <div className="flex-1">{invoiceRangeError}</div>
         </div>
       )}
 
       {/* Tablet & Mobile Tab Switch Bar (Visible on < lg screens) */}
-      <div className="flex lg:hidden bg-white border-b border-slate-200 p-1.5 gap-1 shrink-0">
+      <div className="print-hide-when-ticket flex lg:hidden bg-white border-b border-slate-200 p-1.5 gap-1 shrink-0">
         <button
           type="button"
           onClick={() => setMobileTab('CATALOG')}
@@ -1222,13 +1228,13 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
             <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
               mobileTab === 'CART' ? 'bg-white text-indigo-700' : 'bg-indigo-600 text-white'
             }`}>
-              {cart.reduce((sum, i) => sum + i.quantity, 0)} • ${totalUsd.toFixed(2)}
+              {cart.reduce((sum, i) => sum + i.quantity, 0)} • {formatRefAmount(totalUsd)}
             </span>
           )}
         </button>
       </div>
 
-      <div className="flex flex-1 overflow-hidden flex-col lg:flex-row">
+      <div className="print-hide-when-ticket flex flex-1 overflow-hidden flex-col lg:flex-row">
         
         {/* Left Side: Product catalog and search */}
         <div className={`flex-1 flex-col bg-white lg:border-r border-slate-200 min-w-0 ${
@@ -1362,7 +1368,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                   <span>Ver Carrito</span>
                   {cart.length > 0 && (
                     <span className="bg-white text-indigo-700 px-1.5 py-0.2 rounded-full text-[10px] font-black">
-                      {cart.reduce((sum, i) => sum + i.quantity, 0)} • ${totalUsd.toFixed(2)}
+                      {cart.reduce((sum, i) => sum + i.quantity, 0)} • {formatRefAmount(totalUsd)}
                     </span>
                   )}
                 </>
@@ -1497,7 +1503,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                         <div className="flex items-center gap-4 shrink-0">
                           <div className="text-right">
                             <div className="text-sm sm:text-base font-black text-slate-900 font-mono leading-tight">
-                              ${(p.priceUsd ?? 0).toFixed(2)}
+                              {formatRefAmount(p.priceUsd)}
                             </div>
                             <div className="text-[10px] font-bold text-slate-500 font-mono">
                               Bs. {((p.priceUsd ?? 0) * exchangeRate).toFixed(2)}
@@ -1644,8 +1650,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                       <div className="flex items-baseline justify-between mt-3 pt-2 border-t border-slate-100 w-full">
                         <div>
                           <div className="flex items-baseline gap-1">
-                            <span className="text-base font-black text-slate-900 font-mono">${(p.priceUsd ?? 0).toFixed(2)}</span>
-                            <span className="text-[10px] text-slate-400 font-bold">USD</span>
+                            <span className="text-base font-black text-slate-900 font-mono">{formatRefAmount(p.priceUsd)}</span>
                           </div>
                           <div className="text-[11px] font-bold text-slate-500 font-mono">
                             Bs. {((p.priceUsd ?? 0) * exchangeRate).toFixed(2)}
@@ -1691,7 +1696,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                     </span>
                   </div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="text-sm font-black text-slate-900 font-mono">${totalUsd.toFixed(2)}</span>
+                    <span className="text-sm font-black text-slate-900 font-mono">{formatRefAmount(totalUsd)}</span>
                     <span className="text-[11px] font-bold text-slate-400 font-mono">({totalVes.toLocaleString('es-VE')} Bs.)</span>
                   </div>
                 </div>
@@ -1720,7 +1725,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                   className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
                 >
                   <CreditCard className="w-4 h-4" />
-                  <span>Cobrar (${totalUsd.toFixed(2)})</span>
+                  <span>Cobrar ({formatRefAmount(totalUsd)})</span>
                 </button>
               </div>
             </div>
@@ -1891,7 +1896,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                         </div>
                       )}
                       <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-xs font-semibold text-primary-600">${item.product.priceUsd.toFixed(2)}</span>
+                        <span className="text-xs font-semibold text-primary-600">{formatRefAmount(item.product.priceUsd)}</span>
                         <span className="text-[10px] text-slate-400 font-mono">({(item.product.priceUsd * exchangeRate).toFixed(2)} Bs.)</span>
                       </div>
                     </div>
@@ -1935,7 +1940,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
             <div className="text-xs text-slate-500 space-y-1.5 border-b border-slate-100 pb-2">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span>${subtotal.toFixed(2)}</span>
+                <span>{formatRefAmount(subtotal)}</span>
               </div>
 
               {/* Discount selection row */}
@@ -1962,20 +1967,20 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
               {discountPercent > 0 && (
                 <div className="flex justify-between text-rose-600">
                   <span>Descuento ({discountPercent}%)</span>
-                  <span>-${discountAmount.toFixed(2)}</span>
+                  <span>-{formatRefAmount(discountAmount)}</span>
                 </div>
               )}
 
               <div className="flex justify-between text-slate-500">
                 <span>Impuesto (IVA)</span>
-                <span className="italic font-medium">{applyTaxInSale ? `$${taxAmount.toFixed(2)}` : 'Sin IVA (Configurable al finalizar)'}</span>
+                <span className="italic font-medium">{applyTaxInSale ? formatRefAmount(taxAmount) : 'Sin IVA (Configurable al finalizar)'}</span>
               </div>
             </div>
 
             <div className="flex justify-between items-baseline py-1">
               <span className="text-sm font-bold text-slate-800">Total Venta</span>
               <div className="text-right">
-                <div className="text-xl font-black text-slate-900">${totalUsd.toFixed(2)}</div>
+                <div className="text-xl font-black text-slate-900">{formatRefAmount(totalUsd)}</div>
                 <div className="text-xs font-semibold text-slate-500">
                   {totalVes.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs.
                 </div>
@@ -2436,7 +2441,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                         Monto Total USD
                       </span>
                       <div className="font-mono font-black text-3xl sm:text-4xl text-slate-900 tracking-tight">
-                        ${totalUsd.toFixed(2)}
+                        {formatRefAmount(totalUsd)}
                       </div>
                     </div>
                     <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-xl p-5 sm:p-6 shadow-2xs">
@@ -3134,7 +3139,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                     <div className="bg-white/95 border border-slate-200/80 rounded-xl p-4 shadow-2xs">
                       <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">Monto Total USD</span>
                       <div className="font-mono font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-                        ${totalUsd.toFixed(2)}
+                        {formatRefAmount(totalUsd)}
                       </div>
                     </div>
                     <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-xl p-4 shadow-2xs">
@@ -3259,10 +3264,10 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
 
       {/* Success Receipt Modal (Sally Enterprise UX Standard) */}
       {completedSale && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-md max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+        <div className="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="print-modal-card bg-white rounded-2xl border border-slate-100 shadow-2xl w-full max-w-md max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
             {/* Header Fijo */}
-            <div className="flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-emerald-50/80 via-white to-emerald-50/30 shrink-0">
+            <div className="print:hidden no-print flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-emerald-50/80 via-white to-emerald-50/30 shrink-0">
               <div className="flex items-center gap-3.5">
                 <div className="bg-gradient-to-br from-emerald-600 to-teal-600 text-white rounded-xl p-3 shadow-md shadow-emerald-100 flex items-center justify-center">
                   <Check className="w-5 h-5" />
@@ -3288,7 +3293,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
             </div>
 
             {/* Receipt layout */}
-            <div className="p-6 space-y-4 text-xs font-mono text-slate-700 overflow-y-auto flex-1 custom-scrollbar">
+            <div className={`${printPaperMode === 'a4' ? 'print-ticket-a4' : 'print-ticket-area'} p-6 space-y-4 text-xs font-mono text-slate-700 overflow-y-auto flex-1 custom-scrollbar`}>
               {companyProfile && (
                 <div className="text-center border-b border-dashed border-slate-200 pb-3 space-y-0.5 mb-2">
                   {companyProfile.logo_url && (
@@ -3312,13 +3317,16 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
               )}
 
               <div className="border-b border-dashed border-slate-200 pb-3 space-y-1">
+                <p className="text-center font-bold uppercase text-xs tracking-wider pb-1 text-slate-900">
+                  {completedSale.documentType === 'DELIVERY_NOTE' ? 'NOTA DE ENTREGA' : 'FACTURA'}
+                </p>
                 <p className="flex justify-between">
                   <span className="text-slate-500">
-                    {completedSale.documentType === 'DELIVERY_NOTE' ? 'Comprobante:' : 'Factura Nro:'}
+                    {completedSale.documentType === 'DELIVERY_NOTE' ? 'Nota Entrega Nro:' : 'Factura Nro:'}
                   </span>
                   <span className="font-bold text-slate-900">{completedSale.invoiceNumber}</span>
                 </p>
-                {completedSale.controlNumber && (
+                {completedSale.controlNumber && completedSale.documentType !== 'DELIVERY_NOTE' && (
                   <p className="flex justify-between">
                     <span className="text-slate-500">Nro. Control:</span>
                     <span className="font-bold text-slate-900">{completedSale.controlNumber}</span>
@@ -3345,7 +3353,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                 <p className="flex justify-between">
                   <span className="text-slate-500">Método de Pago:</span>
                   <span className="font-bold text-slate-900">
-                    {completedSale.paymentMethod === 'CASH_USD' && '💵 Efectivo $'}
+                    {completedSale.paymentMethod === 'CASH_USD' && '💵 Efectivo REF'}
                     {completedSale.paymentMethod === 'CASH_VES' && '💵 Efectivo Bs.'}
                     {completedSale.paymentMethod === 'PAGO_MOVIL' && '📱 Pago Móvil'}
                     {completedSale.paymentMethod === 'TRANSFERENCIA' && '🏦 Transferencia'}
@@ -3359,50 +3367,117 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                 </p>
               </div>
 
-              <div className="space-y-1.5">
-                {completedSale.items.map((item: CartItem, i: number) => (
-                  <div key={i} className="flex justify-between">
-                    <span className="truncate max-w-44 text-slate-800">{item.product.name} (x{item.quantity})</span>
-                    <span className="font-bold text-slate-900">${(item.product.priceUsd * item.quantity).toFixed(2)}</span>
-                  </div>
-                ))}
-              </div>
+              {(() => {
+                const rawRate = Number(completedSale.exchangeRate ?? exchangeRate);
+                const appliedRate = Number.isFinite(rawRate) && rawRate > 0 ? rawRate : 1;
+                const totalVesExact = Number(completedSale.totalVes ?? 0);
+                const discountVes = Number(((completedSale.discountAmount ?? 0) * appliedRate).toFixed(2));
+                const taxVes = Number(((completedSale.taxAmount ?? 0) * appliedRate).toFixed(2));
+                const subtotalVes = Number((totalVesExact + discountVes - taxVes).toFixed(2));
 
-              {/* Luminous Summary Banner in Receipt */}
-              <div className="bg-gradient-to-br from-indigo-50/90 via-slate-50 to-blue-50/60 border border-indigo-100/90 rounded-2xl p-4 shadow-2xs space-y-1.5 font-sans">
-                <div className="flex justify-between text-slate-600 text-xs">
-                  <span>Subtotal:</span>
-                  <span className="font-mono font-bold">${(completedSale.total + (completedSale.discountAmount || 0)).toFixed(2)}</span>
+                return (
+                  <>
+                    <div className="space-y-1.5">
+                      {completedSale.items.map((item: CartItem, i: number) => {
+                        const lineUsd = Number(item.product.priceUsd ?? 0) * Number(item.quantity ?? 0);
+                        const lineVes = lineUsd * appliedRate;
+                        return (
+                          <div key={i} className="flex justify-between items-start gap-2">
+                            <span className="text-slate-800 flex-1 min-w-0 break-words print:whitespace-normal">
+                              {item.product.name} (x{item.quantity})
+                            </span>
+                            <div className="text-right shrink-0">
+                              <div className="font-bold text-slate-900">{formatRefAmount(lineUsd)}</div>
+                              <div className="text-[10px] text-slate-500">{formatBsAmount(lineVes)}</div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Luminous Summary Banner in Receipt */}
+                    <div className="bg-gradient-to-br from-indigo-50/90 via-slate-50 to-blue-50/60 border border-indigo-100/90 rounded-2xl p-4 shadow-2xs space-y-1.5 font-sans print:bg-white print:border-black print:rounded-none print:p-2 print:border-dashed">
+                      <div className="flex justify-between text-slate-600 text-xs">
+                        <span>Subtotal:</span>
+                        <span className="font-mono font-bold">{formatBsAmount(subtotalVes)}</span>
+                      </div>
+                      {completedSale.discountAmount > 0 && (
+                        <div className="flex justify-between text-rose-600 text-xs font-semibold">
+                          <span>Descuento ({completedSale.discountPercent}%):</span>
+                          <span className="font-mono">-{formatBsAmount(discountVes)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-slate-600 text-xs">
+                        <span>IVA:</span>
+                        <span className="font-mono font-bold">{formatBsAmount(taxVes)}</span>
+                      </div>
+                      <div className="flex justify-between items-baseline pt-1 border-t border-indigo-100/80 print:border-black">
+                        <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Total USD:</span>
+                        <span className="text-xl font-black font-mono text-slate-900 print:text-sm">{formatRefAmount(completedSale.total)}</span>
+                      </div>
+                      <div className="flex justify-between text-xs font-mono font-bold text-slate-600">
+                        <span>TOTAL Bs.:</span>
+                        <span>{formatBsAmount(totalVesExact)}</span>
+                      </div>
+                      <div className="flex justify-between text-xs font-mono text-slate-600">
+                        <span>Tasa BCV:</span>
+                        <span>{formatBsAmount(appliedRate)}</span>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
+
+              {completedSale.documentType === 'DELIVERY_NOTE' && (
+                <div className="border-t border-dashed border-slate-200 pt-2.5 text-center font-bold text-[10px] text-slate-700 font-sans">
+                  DOCUMENTO NO FISCAL / SIN DERECHO A CRÉDITO FISCAL
                 </div>
-                {completedSale.discountAmount > 0 && (
-                  <div className="flex justify-between text-rose-600 text-xs font-semibold">
-                    <span>Descuento ({completedSale.discountPercent}%):</span>
-                    <span className="font-mono">-${completedSale.discountAmount.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between items-baseline pt-1 border-t border-indigo-100/80">
-                  <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Total USD:</span>
-                  <span className="text-xl font-black font-mono text-slate-900">${completedSale.total.toFixed(2)} USD</span>
-                </div>
-                <div className="flex justify-between text-xs font-mono font-bold text-slate-600">
-                  <span>Total VES:</span>
-                  <span>Bs. {completedSale.totalVes.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                </div>
-              </div>
+              )}
 
               {companyProfile && companyProfile.receipt_footer && (
                 <div className="border-t border-dashed border-slate-200 pt-3 text-center text-[10px] text-slate-400 leading-relaxed font-sans whitespace-pre-line mt-2">
                   {companyProfile.receipt_footer}
                 </div>
               )}
+
+              {completedSale.documentType === 'DELIVERY_NOTE' && (
+                <div className="hidden print:block pt-3 space-y-2 text-[9px] font-sans">
+                  <div className="border-t border-black pt-2">Firma Recibido: ________________________</div>
+                  <div className="flex justify-between gap-2">
+                    <span>C.I.: ______________</span>
+                    <span>Fecha: __________</span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Footer Fijo */}
-            <div className="flex justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/80 shrink-0 gap-3">
+            <div className="print:hidden no-print flex flex-wrap justify-between items-center px-6 py-4 border-t border-slate-100 bg-slate-50/80 shrink-0 gap-2.5">
+              <div className="flex items-center bg-slate-200/70 p-0.5 rounded-xl text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setPrintPaperMode('80mm')}
+                  className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    printPaperMode === '80mm' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Tickera 80mm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintPaperMode('a4')}
+                  className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    printPaperMode === 'a4' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Carta / A4
+                </button>
+              </div>
               <button
                 type="button"
+                data-print-ticket="true"
                 onClick={() => { window.print(); }}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 border border-slate-200 bg-white hover:bg-slate-100 active:bg-slate-200 rounded-xl font-semibold text-slate-700 text-sm transition-all cursor-pointer shadow-2xs"
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 border border-slate-200 bg-white hover:bg-slate-100 active:bg-slate-200 rounded-xl font-semibold text-slate-700 text-sm transition-all cursor-pointer shadow-2xs"
               >
                 <Printer className="h-4 w-4 text-slate-600" />
                 <span>Imprimir Ticket</span>
@@ -3410,7 +3485,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
               <button
                 type="button"
                 onClick={() => setCompletedSale(null)}
-                className="flex-1 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:from-emerald-700 active:to-teal-700 rounded-xl font-semibold text-white text-sm transition-all cursor-pointer shadow-md shadow-emerald-200 active:scale-98 flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:from-emerald-700 active:to-teal-700 rounded-xl font-semibold text-white text-sm transition-all cursor-pointer shadow-md shadow-emerald-200 active:scale-98 flex items-center justify-center gap-1.5"
               >
                 <span>Cerrar Ticket</span>
                 <span className="text-[10px] font-mono bg-emerald-800/60 px-1.5 py-0.5 rounded border border-emerald-400/40">
@@ -3723,7 +3798,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                   <div className="flex items-center gap-3 shrink-0">
                     <div className="text-right">
                       <div className="text-sm font-black text-slate-900 font-mono leading-tight">
-                        ${(variationModalProduct.priceUsd ?? 0).toFixed(2)}
+                        {formatRefAmount(variationModalProduct.priceUsd)}
                       </div>
                       <div className="text-[10px] font-bold text-slate-400 font-mono">
                         Bs. {((variationModalProduct.priceUsd ?? 0) * exchangeRate).toFixed(2)}
@@ -3768,7 +3843,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
                         <div className="text-sm font-black text-slate-900 font-mono leading-tight">
-                          ${(variationModalProduct.priceUsd ?? 0).toFixed(2)}
+                          {formatRefAmount(variationModalProduct.priceUsd)}
                         </div>
                         <div className="text-[10px] font-bold text-slate-400 font-mono">
                           Bs. {((variationModalProduct.priceUsd ?? 0) * exchangeRate).toFixed(2)}

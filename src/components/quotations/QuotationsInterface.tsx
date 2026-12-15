@@ -28,6 +28,7 @@ import { QuotationCartSidebar } from './subcomponents/QuotationCartSidebar';
 import { GenerateQuotationModal } from './subcomponents/GenerateQuotationModal';
 import { QuickClientModal } from './subcomponents/QuickClientModal';
 import { QuotationsTable } from './subcomponents/QuotationsTable';
+import { formatRefAmount } from '@/utils/currencyFormat';
 
 export const QuotationsInterface: React.FC = () => {
   const { user } = useAuth();
@@ -360,7 +361,7 @@ export const QuotationsInterface: React.FC = () => {
                         {cart.reduce((sum, i) => sum + i.quantity, 0)} {cart.reduce((sum, i) => sum + i.quantity, 0) === 1 ? 'producto' : 'productos'}
                       </div>
                       <div className="text-[11px] font-black text-slate-900 font-mono">
-                        ${cart.reduce((sum, item) => sum + (item.product.priceUsd * item.quantity), 0).toFixed(2)}
+                        {formatRefAmount(cart.reduce((sum, item) => sum + (item.product.priceUsd * item.quantity), 0))}
                       </div>
                     </div>
                   </div>

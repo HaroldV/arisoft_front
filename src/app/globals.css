@@ -113,3 +113,147 @@ input[type="number"] {
   border-radius: 9999px;
 }
 
+/* Configuración de impresión térmica 80mm (POS y Notas de Entrega) e impresora estándar (Carta/A4) */
+@page ticket {
+  size: 80mm auto;
+  margin: 4mm;
+}
+
+@page standard {
+  size: auto;
+  margin: 12mm;
+}
+
+@media print {
+  html:has(.print-ticket-area),
+  body:has(.print-ticket-area) {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html:has(.print-ticket-a4),
+  body:has(.print-ticket-a4) {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body:has(.print-ticket-area) .print-hide-when-ticket,
+  body:has(.print-ticket-a4) .print-hide-when-ticket,
+  body:has(.print-document-area) .print-hide-when-ticket {
+    display: none !important;
+  }
+
+  .print-modal-wrapper {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
+  }
+
+  .print-modal-card {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .print-ticket-area {
+    page: ticket;
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 72mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+
+  .print-ticket-area * {
+    color: #000000 !important;
+    border-color: #000000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .print-ticket-a4 {
+    page: standard;
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 140mm !important;
+    margin: 0 auto !important;
+    padding: 8mm !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+    font-size: 12px !important;
+    line-height: 1.45 !important;
+  }
+
+  .print-ticket-a4 * {
+    color: #000000 !important;
+    border-color: #334155 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .print-document-area {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+}
+
