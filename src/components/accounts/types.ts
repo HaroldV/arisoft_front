@@ -12,6 +12,21 @@ export interface PaymentLog {
   paid_at?: string;
 }
 
+export interface AccountDetailLineItem {
+  id?: string;
+  product_id?: string | null;
+  product_name?: string;
+  description?: string;
+  sku?: string | null;
+  quantity?: number;
+  quantity_received?: number;
+  unit_price_usd?: number;
+  unit_price?: number;
+  unit_cost_usd?: number;
+  tax_usd?: number;
+  net_total?: number;
+}
+
 export interface AccountItem {
   id: string;
   type: AccountType;
@@ -24,6 +39,8 @@ export interface AccountItem {
   voucher_attachment_url?: string;
   invoice_registered_by_user_name?: string;
   invoice_registered_at?: string;
+  credit_days?: number;
+  due_date?: string;
   notes?: string;
   previous_balance: number;
   period_amount: number;

@@ -11,7 +11,7 @@ import {
   PAYMENT_METHODS, 
   PaymentMethod 
 } from '@/constants/domain-constants';
-import { AccountItem, SummaryKPIs } from './types';
+import { AccountDetailLineItem, AccountItem, SummaryKPIs } from './types';
 import { AccountHeader } from './subcomponents/AccountHeader';
 import { AccountKpis } from './subcomponents/AccountKpis';
 import { AccountFilterBar } from './subcomponents/AccountFilterBar';
@@ -63,7 +63,7 @@ export default function ReceivablesPayables({ forcedTab }: ReceivablesPayablesPr
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Line items state
-  const [receptionDetailItems, setReceptionDetailItems] = useState<any[]>([]);
+  const [receptionDetailItems, setReceptionDetailItems] = useState<AccountDetailLineItem[]>([]);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [productsMap, setProductsMap] = useState<Record<string, { name: string; sku: string; description?: string }>>({});
 
@@ -120,48 +120,99 @@ export default function ReceivablesPayables({ forcedTab }: ReceivablesPayablesPr
   }, []);
 
   useEffect(() => {
-    if ((isPaymentModalOpen || isItemsModalOpen) && selectedAccount) {
-      setIsLoadingItems(true);
-      apiClient.get('/purchases/receptions')
-        .then(res => {
-          const recs = res.data || [];
-          const matched = recs.find((r: any) => 
-            (selectedAccount.reference_document_id && r.id === selectedAccount.reference_document_id) || 
-            (selectedAccount.reference_document_number && r.reception_number === selectedAccount.reference_document_number) ||
-            (r.provider_name && r.provider_name === selectedAccount.entity_name)
-          );
-          if (matched && matched.items && matched.items.length > 0) {
-            setReceptionDetailItems(matched.items);
-            return;
-          }
-          apiClient.get('/purchases/orders')
-            .then(poRes => {
-              const pos = poRes.data || [];
-              const matchedPo = pos.find((p: any) => 
-                (selectedAccount.reference_document_number && p.order_number === selectedAccount.reference_document_number) ||
-                (p.supplier_name && p.supplier_name === selectedAccount.entity_name)
-              );
-              if (matchedPo && matchedPo.items) {
-                setReceptionDetailItems(matchedPo.items.map((it: any) => ({
-                  product_id: it.product_id || it.description || 'Producto',
-                  product_name: it.product_name || (it.product_id && productsMap[it.product_id]?.name) || it.description || 'Producto',
-                  sku: it.sku || (it.product_id && productsMap[it.product_id]?.sku) || '',
-                  quantity_received: it.quantity || it.quantity_ordered || 0,
-                  unit_cost_usd: it.unit_cost_usd || it.unit_price || 0,
-                  net_total: it.net_total || ((it.quantity || it.quantity_ordered || 0) * (it.unit_cost_usd || it.unit_price || 0))
-                })));
-                return;
-              }
-              setReceptionDetailItems([]);
-            })
-            .catch(() => setReceptionDetailItems([]));
-        })
-        .catch(() => setReceptionDetailItems([]))
-        .finally(() => setIsLoadingItems(false));
-    } else {
+    if (!(isPaymentModalOpen || isItemsModalOpen) || !selectedAccount) {
       setReceptionDetailItems([]);
+      return;
     }
-  }, [isPaymentModalOpen, isItemsModalOpen, selectedAccount, productsMap]);
+
+    let isCancelled = false;
+    setIsLoadingItems(true);
+
+    if (activeTab === ACCOUNT_TYPES.RECEIVABLE) {
+      apiClient.get(`/accounts/receivables/${selectedAccount.id}/items`)
+        .then((res) => {
+          if (isCancelled) return;
+          const rawItems: AccountDetailLineItem[] = Array.isArray(res.data?.items) ? res.data.items : [];
+          setReceptionDetailItems(
+            rawItems.map((it) => {
+              const qty = Number(it.quantity ?? 0);
+              const unitPrice = Number(it.unit_price_usd ?? it.unit_price ?? 0);
+              const netTotal = Number(it.net_total ?? (qty * unitPrice));
+              const fallbackProd = it.product_id ? productsMap[it.product_id] : undefined;
+              return {
+                id: it.id,
+                product_id: it.product_id ?? null,
+                product_name: it.product_name || fallbackProd?.name || it.description || 'Producto',
+                sku: it.sku || fallbackProd?.sku || null,
+                quantity: qty,
+                unit_price_usd: unitPrice,
+                tax_usd: Number(it.tax_usd ?? 0),
+                net_total: netTotal,
+              };
+            })
+          );
+        })
+        .catch(() => {
+          if (!isCancelled) setReceptionDetailItems([]);
+        })
+        .finally(() => {
+          if (!isCancelled) setIsLoadingItems(false);
+        });
+
+      return () => {
+        isCancelled = true;
+      };
+    }
+
+    apiClient.get('/purchases/receptions')
+      .then((res) => {
+        if (isCancelled) return;
+        const recs = res.data || [];
+        const matched = recs.find((r: any) =>
+          (selectedAccount.reference_document_id && r.id === selectedAccount.reference_document_id) ||
+          (selectedAccount.reference_document_number && r.reception_number === selectedAccount.reference_document_number) ||
+          (r.provider_name && r.provider_name === selectedAccount.entity_name)
+        );
+        if (matched && matched.items && matched.items.length > 0) {
+          setReceptionDetailItems(matched.items);
+          return;
+        }
+        return apiClient.get('/purchases/orders')
+          .then((poRes) => {
+            if (isCancelled) return;
+            const pos = poRes.data || [];
+            const matchedPo = pos.find((p: any) =>
+              (selectedAccount.reference_document_number && p.order_number === selectedAccount.reference_document_number) ||
+              (p.supplier_name && p.supplier_name === selectedAccount.entity_name)
+            );
+            if (matchedPo && matchedPo.items) {
+              setReceptionDetailItems(matchedPo.items.map((it: any) => ({
+                product_id: it.product_id || it.description || 'Producto',
+                product_name: it.product_name || (it.product_id && productsMap[it.product_id]?.name) || it.description || 'Producto',
+                sku: it.sku || (it.product_id && productsMap[it.product_id]?.sku) || '',
+                quantity_received: it.quantity || it.quantity_ordered || 0,
+                unit_cost_usd: it.unit_cost_usd || it.unit_price || 0,
+                net_total: it.net_total || ((it.quantity || it.quantity_ordered || 0) * (it.unit_cost_usd || it.unit_price || 0)),
+              })));
+              return;
+            }
+            setReceptionDetailItems([]);
+          })
+          .catch(() => {
+            if (!isCancelled) setReceptionDetailItems([]);
+          });
+      })
+      .catch(() => {
+        if (!isCancelled) setReceptionDetailItems([]);
+      })
+      .finally(() => {
+        if (!isCancelled) setIsLoadingItems(false);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [isPaymentModalOpen, isItemsModalOpen, selectedAccount, activeTab, productsMap]);
 
   const fetchAccounts = async (showVisualDelay = false) => {
     setIsRefreshing(true);

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { CurrencyInput } from '@/components/CurrencyInput';
 import { ACCOUNT_TYPES, AccountType, PaymentMethod, PAYMENT_METHODS } from '@/constants/domain-constants';
-import { AccountItem } from '../types';
+import { AccountDetailLineItem, AccountItem } from '../types';
 
 interface AccountPaymentModalProps {
   isOpen: boolean;
@@ -36,7 +36,7 @@ interface AccountPaymentModalProps {
   attachedFilePreview: string | null;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   handleFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  receptionDetailItems: any[];
+  receptionDetailItems: AccountDetailLineItem[];
   handleRegisterPayment: (e: React.FormEvent) => void;
 }
 
@@ -217,13 +217,15 @@ export function AccountPaymentModal({
               </div>
             )}
 
-            {/* READ-ONLY RECEIVED ITEMS CARD FOR PURCHASES */}
-            {activeTab === ACCOUNT_TYPES.PAYABLE && receptionDetailItems.length > 0 && (
+            {/* READ-ONLY ITEMS CARD FOR BOTH PAYABLES AND RECEIVABLES */}
+            {receptionDetailItems.length > 0 && (
               <div className="space-y-2 p-3.5 bg-slate-100/70 border border-slate-200 rounded-2xl">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-slate-800 font-bold text-xs">
                     <PackageCheck className="w-4 h-4 text-emerald-600" />
-                    Detalle de Artículos Recepcionados en Almacén
+                    {activeTab === ACCOUNT_TYPES.RECEIVABLE
+                      ? 'Detalle de Productos Vendidos'
+                      : 'Detalle de Artículos Recepcionados en Almacén'}
                   </span>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200 flex items-center gap-1">
                     <Lock className="w-3 h-3 text-slate-400" />
@@ -236,21 +238,25 @@ export function AccountPaymentModal({
                     <thead className="bg-slate-50 text-slate-500 uppercase text-[9px]">
                       <tr>
                         <th className="py-1.5 px-3 font-semibold">Producto / Modelo</th>
-                        <th className="py-1.5 px-3 text-right font-semibold">Cant. Recibida</th>
-                        <th className="py-1.5 px-3 text-right font-semibold">Costo U.</th>
+                        <th className="py-1.5 px-3 text-right font-semibold">
+                          {activeTab === ACCOUNT_TYPES.RECEIVABLE ? 'Cant. Vendida' : 'Cant. Recibida'}
+                        </th>
+                        <th className="py-1.5 px-3 text-right font-semibold">
+                          {activeTab === ACCOUNT_TYPES.RECEIVABLE ? 'Precio U.' : 'Costo U.'}
+                        </th>
                         <th className="py-1.5 px-3 text-right font-semibold">Neto</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
-                      {receptionDetailItems.map((ri: any, idx: number) => {
-                        const qty = Number(ri.quantity_received || ri.quantity || 0);
-                        const cost = Number(ri.unit_cost_usd || ri.unit_price || 0);
-                        const net = Number(ri.net_total || (qty * cost));
+                      {receptionDetailItems.map((ri, idx) => {
+                        const qty = Number(ri.quantity_received ?? ri.quantity ?? 0);
+                        const unitPrice = Number(ri.unit_price_usd ?? ri.unit_cost_usd ?? ri.unit_price ?? 0);
+                        const net = Number(ri.net_total ?? (qty * unitPrice));
                         return (
-                          <tr key={idx} className="hover:bg-indigo-50/30 transition-colors">
+                          <tr key={ri.id || idx} className="hover:bg-indigo-50/30 transition-colors">
                             <td className="py-1.5 px-3 font-sans font-bold text-slate-800">{ri.product_name || ri.description || 'Producto'}</td>
                             <td className="py-1.5 px-3 text-right font-bold text-emerald-700">{qty}</td>
-                            <td className="py-1.5 px-3 text-right text-slate-600">${cost.toFixed(2)}</td>
+                            <td className="py-1.5 px-3 text-right text-slate-600">${unitPrice.toFixed(2)}</td>
                             <td className="py-1.5 px-3 text-right font-bold text-slate-900">${net.toFixed(2)}</td>
                           </tr>
                         );

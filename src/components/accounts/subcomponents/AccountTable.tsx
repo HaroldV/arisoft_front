@@ -121,7 +121,13 @@ export function AccountTable({
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <div className="flex items-center justify-center gap-1">
-                        <ActionTooltip content="Ver Detalle y Renglones de Almacén">
+                        <ActionTooltip
+                          content={
+                            activeTab === ACCOUNT_TYPES.RECEIVABLE
+                              ? 'Ver Detalle de Productos Vendidos'
+                              : 'Ver Detalle y Renglones de Almacén'
+                          }
+                        >
                           <button
                             onClick={() => onOpenItemsModal(item)}
                             className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all duration-200 cursor-pointer"
