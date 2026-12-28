@@ -47,12 +47,14 @@ import { SectorAutocompleteInput } from '@/components/pos/subcomponents/SectorAu
 import { DisassembleBundleModal } from '@/components/pos/subcomponents/DisassembleBundleModal';
 import { SmartDeBundleModal, ParentBundleOption } from '@/components/pos/subcomponents/SmartDeBundleModal';
 import { LoadQuotationModal } from '@/components/pos/subcomponents/LoadQuotationModal';
+import { CreditTermSelector, calculateCreditDueDate } from '@/components/pos/subcomponents/CreditTermSelector';
 import { CommercialQuotation } from '@/components/quotations/types';
 import { formatRefAmount, formatBsAmount } from '@/utils/currencyFormat';
 import { 
   DELIVERY_TYPES, 
   DELIVERY_TYPE_LABELS, 
   DeliveryType, 
+  PAYMENT_TERMS,
   POS_DOCUMENT_TYPES, 
   PosDocumentType,
   PRODUCT_TYPE
@@ -215,6 +217,8 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
   const [applyTaxInSale, setApplyTaxInSale] = useState<boolean>(false);
   const [posDeliveryType, setPosDeliveryType] = useState<DeliveryType>(DELIVERY_TYPES.STORE_PICKUP);
   const [posFreightDestination, setPosFreightDestination] = useState<string>('');
+  const [isCreditSale, setIsCreditSale] = useState<boolean>(false);
+  const [creditDays, setCreditDays] = useState<number>(15);
 
   // Success Receipt Modal
   const [completedSale, setCompletedSale] = useState<any | null>(null);
@@ -831,6 +835,8 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
     setSelectedClientId(client.id);
     setIsIdentifyModalOpen(false);
     setError(null);
+    setIsCreditSale(false);
+    setCreditDays(15);
     setPaymentLines([
       {
         paymentMethod: '',
@@ -878,6 +884,8 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
 
       // Open checkout payment confirmation with neutral unselected payment line
       setError(null);
+      setIsCreditSale(false);
+      setCreditDays(15);
       setPaymentLines([
         {
           paymentMethod: '',
@@ -908,6 +916,8 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
 
     // If client is already selected, proceed directly to payment confirmation with neutral payment line
     if (selectedClientId) {
+      setIsCreditSale(false);
+      setCreditDays(15);
       setPaymentLines([
         {
           paymentMethod: '',
@@ -974,24 +984,46 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
     const { paidUsd } = getTotalsFromLines();
     const remainingUsd = totalUsd - paidUsd;
 
-    if (remainingUsd > 0.01) {
-      setError('El total pagado no cubre el monto de la venta.');
-      setIsSubmittingSale(false);
-      return;
+    if (isCreditSale) {
+      if (!selectedClientId) {
+        setError('Las ventas a crédito requieren un cliente registrado para generar la Cuenta por Cobrar.');
+        setIsSubmittingSale(false);
+        return;
+      }
+      if (!creditDays || creditDays < 1 || creditDays > 365) {
+        setError('Debes indicar entre 1 y 365 días de crédito para procesar la venta.');
+        setIsSubmittingSale(false);
+        return;
+      }
+      if (remainingUsd <= 0.01) {
+        setError('El abono inicial cubre o supera el total de la venta. Reduce el abono para que quede saldo pendiente en CxC, o cambia a Contado.');
+        setIsSubmittingSale(false);
+        return;
+      }
+    } else {
+      if (remainingUsd > 0.01) {
+        setError('El total pagado no cubre el monto de la venta.');
+        setIsSubmittingSale(false);
+        return;
+      }
+
+      if (bankAccounts.length === 0) {
+        setError("No existen cuentas bancarias o cajas registradas en la empresa. Configure al menos una cuenta en Cuentas Bancarias para registrar cobros.");
+        setIsSubmittingSale(false);
+        return;
+      }
     }
 
-    if (bankAccounts.length === 0) {
-      setError("No existen cuentas bancarias o cajas registradas en la empresa. Configure al menos una cuenta en Cuentas Bancarias para registrar cobros.");
-      setIsSubmittingSale(false);
-      return;
-    }
+    const activePaymentLines = isCreditSale
+      ? paymentLines.filter((l) => Number(l.amountOriginal || 0) > 0)
+      : paymentLines;
 
-    // Validate payment lines: accounts, payment methods, and required metadata
-    for (let i = 0; i < paymentLines.length; i++) {
-      const line = paymentLines[i];
+    // Validate active payment lines: accounts, payment methods, and required metadata
+    for (let i = 0; i < activePaymentLines.length; i++) {
+      const line = activePaymentLines[i];
       const account = bankAccounts.find(a => a.id === line.bankAccountId);
 
-      // Strict enforcement: every payment line must have a registered bankAccountId
+      // Strict enforcement: every active payment line must have a registered bankAccountId
       if (!line.bankAccountId) {
         setError(`Por favor selecciona la cuenta bancaria o caja receptora para el Pago #${i + 1}.`);
         setIsSubmittingSale(false);
@@ -1024,7 +1056,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
       }
     }
 
-    const payments = paymentLines.map(line => ({
+    const payments = activePaymentLines.map(line => ({
       paymentMethod: line.paymentMethod,
       bankAccountId: line.bankAccountId || undefined,
       amountOriginal: Number(line.amountOriginal || 0),
@@ -1034,10 +1066,12 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
       senderIdentifier: line.senderIdentifier?.trim() || undefined,
     }));
 
-    const change = remainingUsd < -0.01 ? {
+    const change = !isCreditSale && remainingUsd < -0.01 ? {
       amountOriginal: Number((Math.abs(remainingUsd) * (changeCurrency === 'VES' ? exchangeRate : 1)).toFixed(2)),
       currency: changeCurrency
     } : undefined;
+
+    const resolvedPaymentTerm = isCreditSale ? `CREDITO_${creditDays}` : PAYMENT_TERMS.CONTADO;
 
     const payload = {
       exchangeRateApplied: exchangeRate,
@@ -1045,7 +1079,9 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
       clientId: selectedClientId || undefined,
       quotationId: loadedQuotation?.id || undefined,
       discountPercent: discountPercent > 0 ? discountPercent : undefined,
-      paymentMethod: paymentLines[0]?.paymentMethod || 'CASH_USD',
+      paymentMethod: activePaymentLines[0]?.paymentMethod || (isCreditSale ? resolvedPaymentTerm : 'CASH_USD'),
+      paymentTerm: resolvedPaymentTerm,
+      creditDays: isCreditSale ? creditDays : 0,
       documentType: posDocumentType,
       applyTax: applyTaxInSale,
       deliveryType: posDeliveryType,
@@ -1075,7 +1111,12 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
         items: [...cart],
         client: clients.find(c => c.id === selectedClientId),
         exchangeRate,
-        paymentMethod: paymentLines[0]?.paymentMethod || 'CASH_USD'
+        paymentMethod: activePaymentLines[0]?.paymentMethod || (isCreditSale ? resolvedPaymentTerm : 'CASH_USD'),
+        isCreditSale,
+        creditDays: isCreditSale ? creditDays : 0,
+        dueDate: response.data.dueDate || (isCreditSale ? calculateCreditDueDate(creditDays) : null),
+        initialPaidUsd: isCreditSale ? paidUsd : totalUsd,
+        cxcBalanceUsd: isCreditSale ? Math.max(0, Number((totalUsd - paidUsd).toFixed(2))) : 0,
       });
       setCart([]);
       setLoadedQuotation(null);
@@ -1087,6 +1128,8 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
       setPosDocumentType(POS_DOCUMENT_TYPES.DELIVERY_NOTE);
       setPosDeliveryType(DELIVERY_TYPES.STORE_PICKUP);
       setPosFreightDestination('');
+      setIsCreditSale(false);
+      setCreditDays(15);
       setIsConfirmModalOpen(false);
     } catch (err: any) {
       const rawMsg = err.response?.data?.message;
@@ -1150,29 +1193,34 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
           const { paidUsd: currentPaidUsd } = getTotalsFromLines();
           const currentRemainingUsd = Number((totalUsd - currentPaidUsd).toFixed(4));
           const currentGoesNegative = cart.some(item => item.product.current_stock - item.quantity < 0);
-          
-          const isPaymentValid = 
-            !isSubmittingSale &&
-            currentRemainingUsd <= 0.01 &&
-            (!currentGoesNegative || justificationText.trim().length > 0) &&
-            (bankAccounts.length === 0 || paymentLines.every(l => !!l.bankAccountId)) &&
-            (bankAccounts.length > 0 || paymentLines.every(l => !!l.paymentMethod?.trim())) &&
-            paymentLines.every(line => {
-              const selectedAcc = bankAccounts.find(a => a.id === line.bankAccountId);
-              const methodUpper = (line.paymentMethod || selectedAcc?.name || '').toUpperCase();
-              const isZelleOrBinance = methodUpper.includes('ZELLE') || methodUpper.includes('BINANCE');
-              const isCash = selectedAcc?.account_type === 'EFECTIVO' || methodUpper.includes('CASH') || methodUpper.includes('EFECTIVO');
-              const isBanking = !isCash && !isZelleOrBinance;
+          const activeLines = isCreditSale
+            ? paymentLines.filter(l => Number(l.amountOriginal || 0) > 0)
+            : paymentLines;
+          const areActiveLinesValid = activeLines.every(line => {
+            if (bankAccounts.length > 0 && !line.bankAccountId) return false;
+            if (bankAccounts.length === 0 && !line.paymentMethod?.trim()) return false;
+            const selectedAcc = bankAccounts.find(a => a.id === line.bankAccountId);
+            const methodUpper = (line.paymentMethod || selectedAcc?.name || '').toUpperCase();
+            const isZelleOrBinance = methodUpper.includes('ZELLE') || methodUpper.includes('BINANCE');
+            const isCash = selectedAcc?.account_type === 'EFECTIVO' || methodUpper.includes('CASH') || methodUpper.includes('EFECTIVO');
+            const isBanking = !isCash && !isZelleOrBinance;
 
-              if (isZelleOrBinance) {
-                return !!line.senderIdentifier?.trim() && !!line.transactionReference?.trim();
-              }
-              if (isBanking) {
-                const ref = line.lastFourDigits?.trim() || line.transactionReference?.trim() || '';
-                return ref.length >= 4;
-              }
-              return true;
-            });
+            if (isZelleOrBinance) {
+              return !!line.senderIdentifier?.trim() && !!line.transactionReference?.trim();
+            }
+            if (isBanking) {
+              const ref = line.lastFourDigits?.trim() || line.transactionReference?.trim() || '';
+              return ref.length >= 4;
+            }
+            return true;
+          });
+
+          const isPaymentValid =
+            !isSubmittingSale &&
+            (!currentGoesNegative || justificationText.trim().length > 0) &&
+            (isCreditSale
+              ? (!!selectedClientId && creditDays >= 1 && creditDays <= 365 && currentRemainingUsd > 0.01 && areActiveLinesValid)
+              : (currentRemainingUsd <= 0.01 && (bankAccounts.length > 0 || paymentLines.length > 0) && areActiveLinesValid));
 
           if (isPaymentValid) {
             e.preventDefault();
@@ -1232,7 +1280,10 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
     invoiceRangeError,
     isClientModalOpen,
     isShiftModalOpen,
-    isCloseShiftModalOpen
+    isCloseShiftModalOpen,
+    isCreditSale,
+    creditDays,
+    selectedClientId
   ]);
 
   return (
@@ -2709,6 +2760,31 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                         </div>
                       )}
                     </div>
+
+                    {/* Credit Term / Payment Condition Selector */}
+                    <CreditTermSelector
+                      isCreditSale={isCreditSale}
+                      creditDays={creditDays}
+                      hasClientSelected={!!selectedClientId}
+                      clientName={clients.find(c => c.id === selectedClientId)?.name}
+                      onToggleCredit={(nextIsCredit) => {
+                        setIsCreditSale(nextIsCredit);
+                        setError(null);
+                        if (nextIsCredit) {
+                          setPaymentLines([]);
+                        } else {
+                          setPaymentLines([
+                            {
+                              paymentMethod: '',
+                              bankAccountId: '',
+                              amountOriginal: totalUsd,
+                              currency: 'USD',
+                            },
+                          ]);
+                        }
+                      }}
+                      onChangeCreditDays={(days) => setCreditDays(days)}
+                    />
                   </div>
                 </div>
 
@@ -2718,7 +2794,10 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                   <div className="space-y-3">
                     <div className="flex justify-between items-center">
                       <label className="block text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-600">
-                        Métodos de Pago Fraccionados (Máx. 3) <span className="text-rose-500">*</span>
+                        {isCreditSale
+                          ? 'Abono Inicial (Opcional — el saldo pasa a CxC)'
+                          : 'Métodos de Pago Fraccionados (Máx. 3)'}{' '}
+                        {!isCreditSale && <span className="text-rose-500">*</span>}
                       </label>
                       <button
                         type="button"
@@ -2729,13 +2808,13 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                           setPaymentLines([...paymentLines, {
                             paymentMethod: '',
                             bankAccountId: '',
-                            amountOriginal: remaining,
+                            amountOriginal: isCreditSale ? 0 : remaining,
                             currency: 'USD'
                           }]);
                         }}
                         className="text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-700 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer"
                       >
-                        <Plus className="h-4 w-4" /> Agregar Método
+                        <Plus className="h-4 w-4" /> {isCreditSale ? 'Agregar Abono Inicial' : 'Agregar Método'}
                       </button>
                     </div>
 
@@ -2766,11 +2845,25 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                       </div>
                     )}
 
-                    {/* Quick Method Selection Chips for fast checkout */}
-                    {bankAccounts.length > 0 && (
+                    {/* 100% Credit Info Banner when no down payment lines added */}
+                    {isCreditSale && paymentLines.length === 0 && (
+                      <div className="p-4 bg-emerald-50/80 border border-emerald-200/90 rounded-2xl flex items-center justify-between gap-3 animate-in fade-in duration-150">
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-bold text-emerald-900">
+                            Venta 100% a Crédito ({creditDays} días) — Sin abono inicial
+                          </p>
+                          <p className="text-[11px] text-emerald-800">
+                            El monto total (<strong className="font-mono">${totalUsd.toFixed(2)}</strong>) se registrará automáticamente en <strong>Cuentas por Cobrar (CxC)</strong>. Si el cliente realiza un abono inicial, pulsa <em>&quot;Agregar Abono Inicial&quot;</em>.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Quick Method Selection Chips for fast checkout (hidden in 100% credit mode until down payment added) */}
+                    {bankAccounts.length > 0 && (!isCreditSale || paymentLines.length > 0) && (
                       <div className="p-3.5 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-2.5">
                         <span className="text-xs font-bold uppercase tracking-wider text-indigo-800 block">
-                          Cuentas Registradas
+                          {isCreditSale ? 'Cuentas Registradas (para Abono Inicial)' : 'Cuentas Registradas'}
                         </span>
                         <div className="flex flex-wrap gap-2">
                           {bankAccounts.map(acc => {
@@ -2807,9 +2900,12 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                                       return accTotal + (l.currency === 'USD' ? amt : (amt / (exchangeRate || 1)));
                                     }, 0);
                                   const remaining = Math.max(0, totalUsd - otherPaidUsd);
-                                  const newAmount = acc.currency === 'USD'
-                                    ? Number(remaining.toFixed(2))
-                                    : Number((remaining * exchangeRate).toFixed(2));
+                                  // In credit mode, do NOT auto-fill 100% of totalUsd so the cashier explicitly enters the partial down payment
+                                  const newAmount = isCreditSale
+                                    ? Number(paymentLines[targetIdx]?.amountOriginal || 0)
+                                    : (acc.currency === 'USD'
+                                      ? Number(remaining.toFixed(2))
+                                      : Number((remaining * exchangeRate).toFixed(2)));
 
                                   const nextLines = paymentLines.length > 0 ? [...paymentLines] : [{
                                     paymentMethod: '',
@@ -2868,7 +2964,7 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                                   </span>
                                 )}
                               </div>
-                              {paymentLines.length > 1 && (
+                              {(paymentLines.length > 1 || isCreditSale) && (
                                 <button
                                   type="button"
                                   onClick={() => setPaymentLines(paymentLines.filter((_, i) => i !== idx))}
@@ -2994,10 +3090,28 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                         </div>
 
                         {remainingUsd > 0.009 ? (
-                          <div className="flex justify-between items-center p-3 bg-rose-50/90 border border-rose-200/90 rounded-xl text-rose-800 font-bold shadow-2xs animate-in fade-in duration-150">
-                            <span className="text-xs sm:text-sm uppercase tracking-wide">Resta por Cobrar:</span>
-                            <span className="font-mono font-black text-sm sm:text-base text-rose-700">
-                              ${Math.max(0, remainingUsd).toFixed(2)} <span className="text-rose-300 font-normal">/</span> Bs. {Math.max(0, remainingVes).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          isCreditSale ? (
+                            <div className="flex justify-between items-center p-3 bg-amber-50/90 border border-amber-200/90 rounded-xl text-amber-900 font-bold shadow-2xs animate-in fade-in duration-150">
+                              <span className="text-xs sm:text-sm uppercase tracking-wide">
+                                Saldo a Cuenta por Cobrar ({creditDays} días):
+                              </span>
+                              <span className="font-mono font-black text-sm sm:text-base text-amber-800">
+                                ${Math.max(0, remainingUsd).toFixed(2)} <span className="text-amber-400 font-normal">/</span> Bs. {Math.max(0, remainingVes).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex justify-between items-center p-3 bg-rose-50/90 border border-rose-200/90 rounded-xl text-rose-800 font-bold shadow-2xs animate-in fade-in duration-150">
+                              <span className="text-xs sm:text-sm uppercase tracking-wide">Resta por Cobrar:</span>
+                              <span className="font-mono font-black text-sm sm:text-base text-rose-700">
+                                ${Math.max(0, remainingUsd).toFixed(2)} <span className="text-rose-300 font-normal">/</span> Bs. {Math.max(0, remainingVes).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </span>
+                            </div>
+                          )
+                        ) : isCreditSale ? (
+                          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-2">
+                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                            <span>
+                              El abono inicial (${paidUsd.toFixed(2)}) cubre o supera el total (${totalUsd.toFixed(2)}). Reduce el abono para generar Cuenta por Cobrar o cambia a Contado.
                             </span>
                           </div>
                         ) : remainingUsd < -0.009 ? (
@@ -3115,13 +3229,24 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                 <button
                   type="button"
                   onClick={() => setIsVerificationModalOpen(true)}
-                  disabled={
-                    isSubmittingSale ||
-                    remainingUsd > 0.01 ||
-                    (goesNegative && !justificationText.trim()) ||
-                    bankAccounts.length === 0 ||
-                    paymentLines.some(l => !l.bankAccountId) ||
-                    paymentLines.some(line => {
+                  disabled={(() => {
+                    if (isSubmittingSale) return true;
+                    if (goesNegative && !justificationText.trim()) return true;
+
+                    const activeLines = isCreditSale
+                      ? paymentLines.filter(l => Number(l.amountOriginal || 0) > 0)
+                      : paymentLines;
+
+                    if (isCreditSale) {
+                      if (!selectedClientId || creditDays < 1 || creditDays > 365) return true;
+                      if (remainingUsd <= 0.01) return true;
+                    } else {
+                      if (remainingUsd > 0.01) return true;
+                      if (bankAccounts.length === 0) return true;
+                    }
+
+                    return activeLines.some(line => {
+                      if (!line.bankAccountId) return true;
                       const selectedAcc = bankAccounts.find(a => a.id === line.bankAccountId);
                       const methodUpper = (line.paymentMethod || selectedAcc?.name || '').toUpperCase();
                       const isZelleOrBinance = methodUpper.includes('ZELLE') || methodUpper.includes('BINANCE');
@@ -3136,8 +3261,8 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                         return ref.length < 4;
                       }
                       return false;
-                    })
-                  }
+                    });
+                  })()}
                   className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:from-emerald-700 active:to-teal-700 text-white font-semibold rounded-xl transition-all shadow-md shadow-emerald-200 text-sm cursor-pointer active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span>Proceder a Facturar</span>
@@ -3241,9 +3366,32 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                   </div>
 
                   <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
+                    <span className="text-slate-500 font-bold uppercase text-xs">Condición de Pago:</span>
+                    <span className={`font-bold text-xs sm:text-sm ${isCreditSale ? 'text-amber-700' : 'text-emerald-700'}`}>
+                      {isCreditSale
+                        ? `🗓️ Crédito ${creditDays} días (Vence: ${calculateCreditDueDate(creditDays)})`
+                        : '💵 Contado'}
+                    </span>
+                  </div>
+
+                  {isCreditSale && (
+                    <div className="p-3.5 bg-amber-50/90 border border-amber-200/90 rounded-xl flex items-center justify-between text-amber-900 shadow-2xs">
+                      <span className="font-bold uppercase text-xs">Cuenta por Cobrar (CxC) a Generar:</span>
+                      <span className="font-mono font-black text-sm sm:text-base text-amber-800">
+                        ${Math.max(0, Number((totalUsd - paidUsd).toFixed(2))).toFixed(2)}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
                     <span className="text-slate-500 font-bold uppercase text-xs">Método(s) de Pago:</span>
                     <span className="font-bold text-indigo-700 font-sans text-xs sm:text-sm text-right truncate max-w-[320px]">
-                      {paymentLines.map(l => getPaymentMethodDisplay(l.paymentMethod, l.bankAccountId)).join(', ')}
+                      {paymentLines.filter(l => Number(l.amountOriginal || 0) > 0).length > 0
+                        ? paymentLines
+                            .filter(l => Number(l.amountOriginal || 0) > 0)
+                            .map(l => getPaymentMethodDisplay(l.paymentMethod, l.bankAccountId))
+                            .join(', ')
+                        : (isCreditSale ? `Crédito a ${creditDays} días (Sin abono inicial)` : 'N/A')}
                     </span>
                   </div>
 
@@ -3409,14 +3557,28 @@ export const PosInterface: React.FC<PosInterfaceProps> = () => {
                 <p className="flex justify-between">
                   <span className="text-slate-500">Método de Pago:</span>
                   <span className="font-bold text-slate-900">
-                    {completedSale.paymentMethod === 'CASH_USD' && '💵 Efectivo REF'}
-                    {completedSale.paymentMethod === 'CASH_VES' && '💵 Efectivo Bs.'}
-                    {completedSale.paymentMethod === 'PAGO_MOVIL' && '📱 Pago Móvil'}
-                    {completedSale.paymentMethod === 'TRANSFERENCIA' && '🏦 Transferencia'}
-                    {completedSale.paymentMethod === 'TARJETA_DEBITO' && '💳 Tarjeta Débito'}
-                    {completedSale.paymentMethod === 'TARJETA_CREDITO' && '💳 Tarjeta Crédito'}
+                    {completedSale.isCreditSale && `🗓️ Crédito (${completedSale.creditDays} días)`}
+                    {!completedSale.isCreditSale && completedSale.paymentMethod === 'CASH_USD' && '💵 Efectivo REF'}
+                    {!completedSale.isCreditSale && completedSale.paymentMethod === 'CASH_VES' && '💵 Efectivo Bs.'}
+                    {!completedSale.isCreditSale && completedSale.paymentMethod === 'PAGO_MOVIL' && '📱 Pago Móvil'}
+                    {!completedSale.isCreditSale && completedSale.paymentMethod === 'TRANSFERENCIA' && '🏦 Transferencia'}
+                    {!completedSale.isCreditSale && completedSale.paymentMethod === 'TARJETA_DEBITO' && '💳 Tarjeta Débito'}
+                    {!completedSale.isCreditSale && completedSale.paymentMethod === 'TARJETA_CREDITO' && '💳 Tarjeta Crédito'}
+                    {!completedSale.isCreditSale && !['CASH_USD', 'CASH_VES', 'PAGO_MOVIL', 'TRANSFERENCIA', 'TARJETA_DEBITO', 'TARJETA_CREDITO'].includes(completedSale.paymentMethod) && completedSale.paymentMethod}
                   </span>
                 </p>
+                {completedSale.isCreditSale && (
+                  <>
+                    <p className="flex justify-between">
+                      <span className="text-slate-500">Vencimiento:</span>
+                      <span className="font-bold text-indigo-700">{completedSale.dueDate}</span>
+                    </p>
+                    <p className="flex justify-between">
+                      <span className="text-slate-500">Saldo en CxC:</span>
+                      <span className="font-bold text-amber-700">${Number(completedSale.cxcBalanceUsd ?? completedSale.total).toFixed(2)}</span>
+                    </p>
+                  </>
+                )}
                 <p className="flex justify-between text-[10px] text-slate-400">
                   <span>Fecha:</span>
                   <span>{new Date().toLocaleString()}</span>
