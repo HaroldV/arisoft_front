@@ -22,6 +22,7 @@ import apiClient from '@/infrastructure/api/api-client';
 import { ActionTooltip } from '@/components/ActionTooltip';
 import { formatRefAmount, formatBsAmount } from '@/utils/currencyFormat';
 import { Modal } from '@/components/Modal';
+import { formatPaymentTermLabel } from '@/constants/domain-constants';
 
 interface SaleSummary {
   id: string;
@@ -32,6 +33,9 @@ interface SaleSummary {
   invoice_number?: string;
   control_number?: string;
   payment_method?: string;
+  payment_term?: string;
+  credit_days?: number;
+  due_date?: string | null;
   credit_notes?: string;
   debit_notes?: string;
   cashier: {
@@ -68,6 +72,9 @@ interface SaleDetail {
   created_at: string;
   invoice_number?: string;
   control_number?: string;
+  payment_term?: string;
+  credit_days?: number;
+  due_date?: string | null;
   cashier: {
     id: string;
     full_name: string;
@@ -452,10 +459,23 @@ export default function SalesHistoryPage() {
                             ? 'bg-slate-100 text-slate-500 border-slate-200'
                             : s.status === 'AJUSTADA'
                             ? 'bg-amber-50 text-amber-700 border-amber-100'
+                            : s.status === 'CREDIT'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
                             : 'bg-emerald-50 text-emerald-700 border-emerald-100'
                         }`}>
-                          {s.status === 'ANULADA' ? 'Anulada' : s.status === 'AJUSTADA' ? 'Ajustada' : 'Pagada'}
+                          {s.status === 'ANULADA'
+                            ? 'Anulada'
+                            : s.status === 'AJUSTADA'
+                            ? 'Ajustada'
+                            : s.status === 'CREDIT'
+                            ? `Crédito (${s.credit_days || ''}d)`
+                            : 'Pagada'}
                         </span>
+                        {s.status === 'CREDIT' && s.due_date && (
+                          <span className="text-[10px] font-mono text-amber-700/90 font-semibold">
+                            Vence: {String(s.due_date).split('T')[0]}
+                          </span>
+                        )}
                         {s.credit_notes && (
                           <div className="flex flex-wrap gap-1 justify-center max-w-[150px]">
                             {s.credit_notes.split(',').map((noteStr) => {
@@ -627,6 +647,20 @@ export default function SalesHistoryPage() {
                     <span>Fecha / Hora:</span>
                     <span>{new Date(saleDetail.created_at).toLocaleString()}</span>
                   </p>
+                  <p className="flex justify-between">
+                    <span>Condición:</span>
+                    <span className={`font-bold ${saleDetail.status === 'CREDIT' ? 'text-amber-700' : 'text-emerald-700'}`}>
+                      {saleDetail.status === 'CREDIT'
+                        ? formatPaymentTermLabel(saleDetail.payment_term || `CREDITO_${saleDetail.credit_days}`)
+                        : 'Contado'}
+                    </span>
+                  </p>
+                  {saleDetail.status === 'CREDIT' && saleDetail.due_date && (
+                    <p className="flex justify-between">
+                      <span>Vencimiento:</span>
+                      <span className="font-bold text-indigo-700">{String(saleDetail.due_date).split('T')[0]}</span>
+                    </p>
+                  )}
                 </div>
                   );
                 })()}
