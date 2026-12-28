@@ -1,16 +1,16 @@
 'use client';
 
 import React from 'react';
-import { X, Receipt, Lock, PackageCheck, Wallet } from 'lucide-react';
+import { X, Receipt, PackageCheck, Wallet, ShoppingBag } from 'lucide-react';
 import { ACCOUNT_STATUS, ACCOUNT_TYPES, AccountType } from '@/constants/domain-constants';
-import { AccountItem } from '../types';
+import { AccountDetailLineItem, AccountItem } from '../types';
 
 interface AccountItemsDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedAccount: AccountItem | null;
   activeTab: AccountType;
-  receptionDetailItems: any[];
+  receptionDetailItems: AccountDetailLineItem[];
   isLoadingItems: boolean;
   onProceedToPayment: () => void;
 }
@@ -25,6 +25,13 @@ export function AccountItemsDetailModal({
   onProceedToPayment,
 }: AccountItemsDetailModalProps) {
   const [detailTab, setDetailTab] = React.useState<'ITEMS' | 'PAYMENTS'>('ITEMS');
+  const isReceivable = activeTab === ACCOUNT_TYPES.RECEIVABLE;
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setDetailTab('ITEMS');
+    }
+  }, [isOpen, selectedAccount?.id]);
 
   if (!isOpen || !selectedAccount) return null;
 
@@ -106,19 +113,23 @@ export function AccountItemsDetailModal({
 
             <div className="p-3.5 bg-white border border-slate-200/80 rounded-xl shadow-2xs">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                Factura del Proveedor
+                {isReceivable ? 'Fecha de Referencia' : 'Factura del Proveedor'}
               </span>
               <span className="font-mono font-bold text-slate-900 text-xs">
-                {selectedAccount.supplier_invoice_number || 'Pendiente por Formalizar'}
+                {isReceivable
+                  ? (selectedAccount.reference_date || 'N/A')
+                  : (selectedAccount.supplier_invoice_number || 'Pendiente por Formalizar')}
               </span>
             </div>
 
             <div className="p-3.5 bg-white border border-slate-200/80 rounded-xl shadow-2xs">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                Soporte Digital
+                {isReceivable ? 'Observaciones / Origen' : 'Soporte Digital'}
               </span>
-              <span className="font-semibold text-slate-700 text-xs truncate block">
-                {selectedAccount.voucher_attachment_url || 'Sin Archivo Adjunto'}
+              <span className="font-semibold text-slate-700 text-xs truncate block" title={isReceivable ? (selectedAccount.notes || '') : (selectedAccount.voucher_attachment_url || '')}>
+                {isReceivable
+                  ? (selectedAccount.notes || 'Venta / Nota de Entrega')
+                  : (selectedAccount.voucher_attachment_url || 'Sin Archivo Adjunto')}
               </span>
             </div>
 
@@ -157,8 +168,12 @@ export function AccountItemsDetailModal({
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <PackageCheck className="w-4 h-4" />
-              <span>Renglones de Almacén ({receptionDetailItems.length})</span>
+              {isReceivable ? <ShoppingBag className="w-4 h-4" /> : <PackageCheck className="w-4 h-4" />}
+              <span>
+                {isReceivable
+                  ? `Productos Vendidos (${receptionDetailItems.length})`
+                  : `Renglones de Almacén (${receptionDetailItems.length})`}
+              </span>
             </button>
             <button
               type="button"
@@ -174,20 +189,28 @@ export function AccountItemsDetailModal({
             </button>
           </div>
 
-          {/* TAB 1: Renglones de Almacén */}
+          {/* TAB 1: Productos Vendidos (CxC) / Renglones de Almacén (CxP) */}
           {detailTab === 'ITEMS' && (
             <div className="space-y-3">
               {isLoadingItems ? (
                 <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs flex flex-col items-center gap-2">
                   <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-                  <span>Cargando renglones detallados de almacén...</span>
+                  <span>{isReceivable ? 'Cargando detalle de productos vendidos...' : 'Cargando renglones detallados de almacén...'}</span>
                 </div>
               ) : receptionDetailItems.length === 0 ? (
                 <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200 p-6">
-                  <PackageCheck className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs font-bold text-slate-700">No hay renglones detallados de almacén registrados</p>
+                  {isReceivable ? (
+                    <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                  ) : (
+                    <PackageCheck className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                  )}
+                  <p className="text-xs font-bold text-slate-700">
+                    {isReceivable
+                      ? 'No hay productos detallados asociados a esta cuenta por cobrar'
+                      : 'No hay renglones detallados de almacén registrados'}
+                  </p>
                   <p className="text-[11px] text-slate-400 mt-1 max-w-md mx-auto">
-                    Esta cuenta corresponde a un saldo inicial o factura consolidada por un monto de <strong className="text-slate-600">${Number(selectedAccount.period_amount).toFixed(2)}</strong>.
+                    Esta cuenta corresponde a un saldo inicial o documento consolidado por un monto de <strong className="text-slate-600">${Number(selectedAccount.period_amount).toFixed(2)}</strong>.
                   </p>
                 </div>
               ) : (
@@ -197,23 +220,30 @@ export function AccountItemsDetailModal({
                       <tr>
                         <th className="py-3 px-4 w-12 text-center">#</th>
                         <th className="py-3 px-4">Producto / Descripción del Renglón</th>
-                        <th className="py-3 px-4 text-center">Cant. Recibida</th>
-                        <th className="py-3 px-4 text-right">Costo Unitario ($)</th>
+                        <th className="py-3 px-4 text-center">{isReceivable ? 'Cant. Vendida' : 'Cant. Recibida'}</th>
+                        <th className="py-3 px-4 text-right">{isReceivable ? 'Precio Unitario ($)' : 'Costo Unitario ($)'}</th>
                         <th className="py-3 px-4 text-right">Total Neto ($)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-800">
-                      {receptionDetailItems.map((ri: any, idx: number) => {
-                        const qty = Number(ri.quantity_received || ri.quantity || 0);
-                        const cost = Number(ri.unit_cost_usd || ri.unit_price || 0);
-                        const net = Number(ri.net_total || (qty * cost));
+                      {receptionDetailItems.map((ri, idx) => {
+                        const qty = Number(ri.quantity_received ?? ri.quantity ?? 0);
+                        const unitPrice = Number(ri.unit_price_usd ?? ri.unit_cost_usd ?? ri.unit_price ?? 0);
+                        const net = Number(ri.net_total ?? (qty * unitPrice));
                         return (
-                          <tr key={idx} className="hover:bg-indigo-50/30 transition-colors">
+                          <tr key={ri.id || idx} className="hover:bg-indigo-50/30 transition-colors">
                             <td className="py-3 px-4 text-slate-400 font-mono text-[11px] text-center font-semibold">
                               {idx + 1}
                             </td>
                             <td className="py-3 px-4">
-                              <span className="font-bold text-slate-900">{ri.product_name || ri.description || 'Producto'}</span>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-slate-900">{ri.product_name || ri.description || 'Producto'}</span>
+                                {ri.sku && (
+                                  <span className="font-mono font-semibold text-[11px] text-slate-600 bg-slate-100/90 px-2 py-0.5 rounded-md">
+                                    {ri.sku}
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="py-3 px-4 text-center">
                               <span className="font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-3 py-1 rounded-xl text-xs">
@@ -221,7 +251,7 @@ export function AccountItemsDetailModal({
                               </span>
                             </td>
                             <td className="py-3 px-4 text-right font-mono text-slate-700 font-medium">
-                              ${cost.toFixed(2)}
+                              ${unitPrice.toFixed(2)}
                             </td>
                             <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 text-sm">
                               ${net.toFixed(2)}
@@ -233,16 +263,16 @@ export function AccountItemsDetailModal({
                     <tfoot className="bg-slate-50/80 border-t border-slate-200 text-slate-900 text-xs font-bold">
                       <tr>
                         <td colSpan={2} className="py-3 px-4 text-slate-600 uppercase text-[10px] font-bold">
-                          Total Renglones Recepcionados:
+                          {isReceivable ? 'Total Artículos Vendidos:' : 'Total Renglones Recepcionados:'}
                         </td>
                         <td className="py-3 px-4 text-center font-mono text-emerald-800 font-bold">
-                          {receptionDetailItems.reduce((acc, it) => acc + Number(it.quantity_received || it.quantity || 0), 0)} unidades
+                          {receptionDetailItems.reduce((acc, it) => acc + Number(it.quantity_received ?? it.quantity ?? 0), 0)} unidades
                         </td>
                         <td className="py-3 px-4 text-right text-slate-500 text-[10px] uppercase font-bold">
                           Neto Total:
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-black text-indigo-700 text-sm">
-                          ${receptionDetailItems.reduce((acc, it) => acc + Number(it.net_total || (Number(it.quantity_received || it.quantity || 0) * Number(it.unit_cost_usd || it.unit_price || 0))), 0).toFixed(2)}
+                          ${receptionDetailItems.reduce((acc, it) => acc + Number(it.net_total ?? (Number(it.quantity_received ?? it.quantity ?? 0) * Number(it.unit_price_usd ?? it.unit_cost_usd ?? it.unit_price ?? 0))), 0).toFixed(2)}
                         </td>
                       </tr>
                     </tfoot>

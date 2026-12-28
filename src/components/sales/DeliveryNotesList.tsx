@@ -230,6 +230,8 @@ export default function DeliveryNotesList() {
         type: 'RECEIVABLE',
         entity_type: 'CLIENT',
         entity_name: selectedDeliveryForInvoice.client_name,
+        reference_document_id: selectedDeliveryForInvoice.id,
+        reference_document_number: selectedDeliveryForInvoice.document_number,
         reference_date: new Date().toISOString().split('T')[0],
         notes: `Factura Fiscal ${invoiceNumber} (Control ${controlNumber}) emitida por Nota de Entrega #${selectedDeliveryForInvoice.document_number}.${isCredit ? ` Crédito a ${creditDays} días (Vence: ${dueDate}).` : ' Venta de Contado.'}`,
         period_amount: totalUsd,
