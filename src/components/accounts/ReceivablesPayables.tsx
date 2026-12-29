@@ -167,14 +167,67 @@ export default function ReceivablesPayables({ forcedTab }: ReceivablesPayablesPr
     apiClient.get('/purchases/receptions')
       .then((res) => {
         if (isCancelled) return;
-        const recs = res.data || [];
-        const matched = recs.find((r: any) =>
-          (selectedAccount.reference_document_id && r.id === selectedAccount.reference_document_id) ||
-          (selectedAccount.reference_document_number && r.reception_number === selectedAccount.reference_document_number) ||
-          (r.provider_name && r.provider_name === selectedAccount.entity_name)
+        interface RawReceptionItem {
+          id?: string;
+          product_id?: string | null;
+          product_name?: string;
+          description?: string;
+          model?: string;
+          line_comment?: string;
+          sku?: string | null;
+          quantity_received?: number | string;
+          quantity?: number | string;
+          unit_cost_usd?: number | string;
+          unit_price?: number | string;
+          net_total?: number | string;
+        }
+        interface RawReception {
+          id?: string;
+          reception_number?: string;
+          supplier_name?: string;
+          provider_name?: string;
+          items?: RawReceptionItem[];
+        }
+        const recs: RawReception[] = Array.isArray(res.data) ? res.data : [];
+        const hasDocReference = Boolean(
+          selectedAccount.reference_document_id || selectedAccount.reference_document_number,
         );
+        const matched =
+          (selectedAccount.reference_document_id
+            ? recs.find((r) => r.id === selectedAccount.reference_document_id)
+            : undefined) ??
+          (selectedAccount.reference_document_number
+            ? recs.find((r) => r.reception_number === selectedAccount.reference_document_number)
+            : undefined) ??
+          (!hasDocReference
+            ? recs.find((r) => (r.supplier_name || r.provider_name) === selectedAccount.entity_name)
+            : undefined);
+
         if (matched && matched.items && matched.items.length > 0) {
-          setReceptionDetailItems(matched.items);
+          setReceptionDetailItems(
+            matched.items.map((it): AccountDetailLineItem => {
+              const qty = Number(it.quantity_received ?? it.quantity ?? 0);
+              const unitCost = Number(it.unit_cost_usd ?? it.unit_price ?? 0);
+              const parsedNet = Number(it.net_total ?? 0);
+              const netTotal = parsedNet > 0 ? parsedNet : qty * unitCost;
+              const fallbackProd = it.product_id ? productsMap[it.product_id] : undefined;
+              return {
+                id: it.id,
+                product_id: it.product_id ?? null,
+                product_name:
+                  it.product_name ||
+                  fallbackProd?.name ||
+                  it.description ||
+                  it.model ||
+                  it.line_comment ||
+                  'Producto',
+                sku: it.sku || fallbackProd?.sku || null,
+                quantity_received: qty,
+                unit_cost_usd: unitCost,
+                net_total: netTotal,
+              };
+            })
+          );
           return;
         }
         return apiClient.get('/purchases/orders')
